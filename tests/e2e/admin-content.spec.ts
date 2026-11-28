@@ -141,6 +141,7 @@ test.describe('every area', () => {
       '/admin/technologies/new',
       '/admin/links/new',
       '/admin/experience/new',
+      '/admin/education/new',
     ];
     for (const url of urls) {
       await page.goto(url, { waitUntil: 'domcontentloaded' });
@@ -378,6 +379,45 @@ test.describe('singletons and lists', () => {
     await page.getByLabel('Confirmation text').fill(company);
     await page.getByRole('button', { name: 'Delete permanently' }).click();
     await expect(page).toHaveURL(/\/admin\/experience$/);
+  });
+
+  test('an education entry saves with a skill and reopens with it checked', async ({ page }) => {
+    const name = `E2E Edu ${Math.random().toString(36).slice(2, 7)}`;
+
+    await signIn(page);
+    await openEditor(page, '/admin/education/new');
+    await fillBoth(page, 'title', name);
+    await field(page, 'institution').fill('E2E Institute');
+    await page.getByRole('searchbox', { name: 'Filter skills' }).fill('TypeScript');
+    await page.getByRole('checkbox', { name: 'TypeScript', exact: true }).check();
+    await page.getByRole('searchbox', { name: 'Filter skills' }).fill('');
+    await expect(page.getByRole('group', { name: /^Skills/ })).toContainText('1/24');
+    await page.getByRole('button', { name: 'Refresh the list' }).click();
+    await expect(field(page, 'institution')).toHaveValue('E2E Institute');
+    await expect(page.getByRole('checkbox', { name: 'TypeScript', exact: true })).toBeChecked();
+    await page.getByRole('button', { name: 'Save and publish' }).click();
+    await published(page);
+    await expect(page).toHaveURL(/\/admin\/education\/[0-9a-f-]{36}$/);
+    await page.reload();
+    await hydrated(page);
+    await expect(page.getByRole('checkbox', { name: 'TypeScript', exact: true })).toBeChecked();
+
+    await openDeleteDialog(page);
+    await page.getByLabel('Confirmation text').fill(name);
+    await page.getByRole('button', { name: 'Delete permanently' }).click();
+    await expect(page).toHaveURL(/\/admin\/education$/);
+  });
+
+  test('an existing education entry opens clean with the skills picker', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/admin/education');
+    // The "New education" link comes first in main; entries are the table links.
+    await page.getByRole('main').getByRole('table').getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/admin\/education\/[^/]+$/);
+    await expect(page).not.toHaveURL(/\/admin\/education\/new$/);
+    await hydrated(page);
+    await expect(page.getByRole('group', { name: /^Skills/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save and publish' })).toBeDisabled();
   });
 
   test('a practice: create, copy EN to PT, reorder, hide, delete', async ({ page }) => {

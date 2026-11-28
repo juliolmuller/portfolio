@@ -170,8 +170,9 @@ export const AREA_CONFIG: Record<string, AreaConfig> = {
     filterColumns: [1],
     cells: (doc) => [en(doc, 'title'), str(doc, 'kind'), str(doc, 'institution')],
     name: (doc) => en(doc, 'title'),
-    defaults: () => ({ kind: 'degree', title: blank(), visible: true }),
+    defaults: () => ({ kind: 'degree', title: blank(), skillIds: [], visible: true }),
     Form: EducationForm,
+    needsSkills: true,
   },
 
   skills: {
