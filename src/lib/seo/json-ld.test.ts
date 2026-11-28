@@ -1,4 +1,4 @@
-import { type Graph } from 'schema-dts';
+import { type Graph, type Person } from 'schema-dts';
 
 import { createRepository } from '@/lib/content/create-repository';
 import { createFixtureSource } from '@/lib/content/fixtures/source';
@@ -125,11 +125,21 @@ describe('home graph', () => {
   });
 });
 
-const knownNames = (person: unknown): string[] => (person as { knowsAbout: string[] }).knowsAbout;
+function knowsAboutOf(person: Person): string[] {
+  const knowsAbout = typeof person === 'string' ? undefined : person.knowsAbout;
+
+  if (!Array.isArray(knowsAbout) || !knowsAbout.every((name) => typeof name === 'string')) {
+    throw new Error('Person.knowsAbout is not a list of strings');
+  }
+
+  return knowsAbout;
+}
 
 describe('knowsAbout', () => {
+  // The parity checks here and in `projectNode` read Technologies and
+  // Practices; remove them with those areas (#85).
   it.each(['en', 'pt'] as const)(
-    'equals the former technologies + practices list (%s)',
+    'has the same names as the former technologies + practices list (%s)',
     async (locale) => {
       const [profile, links, skills, technologies, practices] = await Promise.all([
         repository.getProfile(locale),
@@ -142,7 +152,7 @@ describe('knowsAbout', () => {
       if (!profile) throw new Error('fixture profile missing');
 
       const legacy = [...technologies.map((t) => t.name), ...practices.map((p) => p.label)];
-      const knowsAbout = knownNames(personNode({ locale, profile, links, skills }));
+      const knowsAbout = knowsAboutOf(personNode({ locale, profile, links, skills }));
 
       // Same names; the order is the skills repository order. Ties in `order`
       // between categories break by id, and skill ids are derived (D93), so
@@ -158,7 +168,7 @@ describe('knowsAbout', () => {
 
     if (!profile) throw new Error('fixture profile missing');
 
-    const knowsAbout = knownNames(
+    const knowsAbout = knowsAboutOf(
       personNode({
         locale: 'en',
         profile,
@@ -184,6 +194,8 @@ describe('projectNode', () => {
     ]);
     const names = new Map(technologies.map((tech) => [tech.id, tech.name]));
 
+    const withKeywords: string[] = [];
+
     expect(projects.length).toBeGreaterThan(0);
 
     for (const summary of projects) {
@@ -197,7 +209,12 @@ describe('projectNode', () => {
         .join(', ');
 
       expect(projectNode(locale, found.project, skills)).toMatchObject({ keywords: legacy });
+
+      if (legacy) withKeywords.push(summary.slug);
     }
+
+    // Guards against both sides being empty for every project.
+    expect(withKeywords.length).toBeGreaterThan(0);
   });
 
   it('skips unknown skill ids', async () => {
@@ -213,7 +230,23 @@ describe('projectNode', () => {
       skills,
     );
 
+    expect(base).toHaveProperty('keywords');
+    expect(base).not.toMatchObject({ keywords: '' });
     expect(extra).toMatchObject({ keywords: (base as { keywords: string }).keywords });
+  });
+
+  it('drops repeated skill names from keywords, keeping the first position', async () => {
+    const found = await repository.getProject('en', 'orbit-dashboard');
+
+    if (found.status !== 'found') throw new Error('fixture project missing');
+
+    const node = projectNode('en', { ...found.project, skillIds: ['a', 'b', 'c'] }, [
+      { id: 'a', name: 'TypeScript' },
+      { id: 'b', name: 'Testing' },
+      { id: 'c', name: 'TypeScript' },
+    ]);
+
+    expect(node).toMatchObject({ keywords: 'TypeScript, Testing' });
   });
 
   it('is a SoftwareApplication only when live', async () => {
