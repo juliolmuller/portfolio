@@ -35,7 +35,9 @@ Every login answer takes at least 800 ms whether it succeeds or not; that is del
 
 The **dashboard** shows counts of visible and hidden items per area, a **Needs attention** list, recent changes and two buttons (**Revalidate all public pages**, **Open public site**). **Needs attention** flags: missing Portuguese, images without alt text, project titles or summaries outside their length ranges, thin write-ups (under 150 words in a language) and more than six featured projects.
 
-Areas (sidebar on desktop, tab bar on phones): **Profile, Links, Recommended, Projects, Experience, Education, Skills, Technologies, Practices, Contact, Resume.**
+Areas (sidebar on desktop, tab bar on phones): **Profile, Links, Recommended, Projects, Experience, Education, Skills, Technologies (legacy, read-only), Practices (legacy, read-only), Contact, Resume.**
+
+Technologies and Practices moved to **Skills** (D93, D101). Their lists and editors only show the frozen originals: nothing can be saved, toggled, reordered or deleted there, and there is no "New …" button. Edit those items in Skills.
 
 How every area behaves:
 
@@ -131,7 +133,7 @@ The site launches with fictional demo data (flagged `isFixture`). Replace all of
 - [ ] Recommended: real people, or hide the section.
 - [ ] Contact: real email, booking URL, call to action; phone only if wanted.
 - [ ] Resume: PDFs in English and Portuguese.
-- [ ] Technologies: confirm the mobile and desktop frameworks (none are seeded on purpose).
+- [ ] Skills: confirm the mobile and desktop frameworks (none are seeded on purpose).
 - [ ] After launch: Search Console / Bing verification ([SEO.md](./SEO.md)) and the Sanity webhook ([SANITY.md](./SANITY.md)).
 
 ## 6. Editing outside the admin
