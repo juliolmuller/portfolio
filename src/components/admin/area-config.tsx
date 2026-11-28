@@ -14,7 +14,6 @@ type Values = Record<string, unknown>;
 
 export interface FormOptions {
   skillOptions: Option[];
-  techOptions: Option[];
 }
 
 export interface AreaConfig {
@@ -38,11 +37,6 @@ export interface AreaConfig {
    * The form picks skills: the page loads `skillOptions`.
    */
   needsSkills?: boolean;
-  /**
-   * The form picks technologies: the page loads `techOptions`. Unused since
-   * #72; goes with #85.
-   */
-  needsTechnologies?: boolean;
 }
 
 const blank = (): { en: string; pt: string } => ({ en: '', pt: '' });

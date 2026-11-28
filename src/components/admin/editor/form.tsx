@@ -71,6 +71,10 @@ interface DocumentEditorProps {
    */
   id: null | string;
   initial: Values;
+  /**
+   * Replaces the default read-only sentence (e.g. a notice with a link).
+   */
+  readOnlyNotice?: ReactNode;
   readOnlyReason: null | string;
   rev?: string | undefined;
   singleton?: boolean;
@@ -91,6 +95,7 @@ export function DocumentEditor({
   initial,
   rev: initialRev,
   readOnlyReason,
+  readOnlyNotice,
   basePath,
   title,
   singleton = false,
@@ -257,7 +262,7 @@ export function DocumentEditor({
             role="status"
             className="mt-4 rounded-md border border-warn/50 p-3 text-small text-warn"
           >
-            {readOnlyReason}. You can look around, but nothing can be saved.
+            {readOnlyNotice ?? `${readOnlyReason}. You can look around, but nothing can be saved.`}
           </p>
         ) : null}
 

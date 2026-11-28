@@ -4,19 +4,16 @@ import { type AdminStore } from '@/lib/content/admin';
 
 import { type AreaConfig, type FormOptions } from './area-config';
 
-type Flags = Pick<AreaConfig, 'needsSkills' | 'needsTechnologies'>;
+type Flags = Pick<AreaConfig, 'needsSkills'>;
 
 /**
  * Builds the pick-lists an area's form needs, reading only what its flags ask
  * for.
  */
 export async function loadFormOptions(store: AdminStore, config: Flags): Promise<FormOptions> {
-  const [skillOptions, techOptions] = await Promise.all([
-    config.needsSkills ? loadSkillOptions(store) : [],
-    config.needsTechnologies ? loadTechOptions(store) : [],
-  ]);
+  const skillOptions = config.needsSkills ? await loadSkillOptions(store) : [];
 
-  return { skillOptions, techOptions };
+  return { skillOptions };
 }
 
 async function loadSkillOptions(store: AdminStore): Promise<FormOptions['skillOptions']> {
@@ -26,11 +23,4 @@ async function loadSkillOptions(store: AdminStore): Promise<FormOptions['skillOp
   }));
 
   return options.sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }));
-}
-
-async function loadTechOptions(store: AdminStore): Promise<FormOptions['techOptions']> {
-  return (await store.list('technology')).map((tech) => ({
-    value: tech.id,
-    label: String(tech['name'] ?? tech.id),
-  }));
 }

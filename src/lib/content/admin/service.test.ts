@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createFixtureDataset } from '../fixtures/dataset';
 import { createFixturesAdminStore } from './fixtures-store';
-import { createAdminService } from './service';
+import { createAdminService, readOnlyReasonFor } from './service';
 import { type AdminDoc } from './types';
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- inferred type is the clearest description
@@ -454,19 +454,6 @@ describe('save', () => {
 });
 
 describe('remove, flags and order', () => {
-  it('blocks deleting a technology in use and lists who uses it', async () => {
-    const { store, service } = setup();
-    const project = await firstProject(store);
-    const techId = (project['techIds'] as string[])[0]!;
-    const result = await service.remove('technology', techId);
-
-    expect(result).toMatchObject({ ok: false, kind: 'in-use' });
-
-    if (!result.ok && result.kind === 'in-use') {
-      expect(result.references.map((ref) => ref.id)).toContain(project.id);
-    }
-  });
-
   it('blocks deleting a skill linked from a project and lists who uses it', async () => {
     const { store, service } = setup();
     const project = await firstProject(store);
@@ -533,11 +520,13 @@ describe('remove, flags and order', () => {
 
   it('deletes an unused document and refuses singletons', async () => {
     const { store, service, audits } = setup();
-    const practice = (await store.list('practice'))[0]!;
+    const profile = (await store.list('recommendedProfile'))[0]!;
 
-    expect(await service.remove('practice', practice.id, practice.rev)).toEqual({ ok: true });
-    expect(await store.get('practice', practice.id)).toBeNull();
-    expect(audits.at(-1)).toBe('practice:delete');
+    expect(await service.remove('recommendedProfile', profile.id, profile.rev)).toEqual({
+      ok: true,
+    });
+    expect(await store.get('recommendedProfile', profile.id)).toBeNull();
+    expect(audits.at(-1)).toBe('recommendedProfile:delete');
     expect(await service.remove('profile', 'profile')).toEqual({
       ok: false,
       kind: 'singleton',
@@ -560,18 +549,62 @@ describe('remove, flags and order', () => {
 
   it('reorders by renumbering only what changed', async () => {
     const { store, service } = setup();
-    const ids = (await store.list('practice')).map((doc) => doc.id);
+    const ids = (await store.list('skill')).map((doc) => doc.id);
     const reversed = [...ids].reverse();
 
-    expect(await service.reorder('practice', reversed)).toMatchObject({
+    expect(await service.reorder('skill', reversed)).toMatchObject({
       ok: true,
     });
 
-    const after = await store.list('practice');
+    const after = await store.list('skill');
 
     expect(after.map((doc) => doc['order'])).toEqual(
       after.map((_, index) => (reversed.indexOf(after[index]!.id) + 1) * 10),
     );
+  });
+});
+
+describe('legacy types', () => {
+  it.each(['technology', 'practice'] as const)('refuses every mutation on %s', async (type) => {
+    const { store, service, revalidated, audits } = setup();
+    const doc = (await store.list(type))[0]!;
+    const before = JSON.stringify(await store.list(type));
+    const reversed = (await store.list(type)).map((item) => item.id).reverse();
+
+    expect(await service.save(type, doc.id, { name: 'x' }, doc.rev)).toEqual({
+      ok: false,
+      kind: 'readonly',
+    });
+    expect(await service.save(type, null, { name: 'x' })).toEqual({ ok: false, kind: 'readonly' });
+    expect(await service.remove(type, doc.id, doc.rev)).toEqual({ ok: false, kind: 'readonly' });
+    expect(await service.setFlag(type, doc.id, 'visible', false)).toEqual({
+      ok: false,
+      kind: 'readonly',
+    });
+    expect(await service.reorder(type, reversed)).toEqual({ ok: false, kind: 'readonly' });
+    expect(JSON.stringify(await store.list(type))).toBe(before);
+    expect(revalidated).toEqual([]);
+    expect(audits).toEqual([]);
+  });
+
+  it('answers readonly, not in-use, for a technology a project uses', async () => {
+    const { store, service } = setup();
+    const project = await firstProject(store);
+    const techId = (project['techIds'] as string[])[0]!;
+
+    expect(await service.remove('technology', techId)).toEqual({ ok: false, kind: 'readonly' });
+    expect(await store.get('technology', techId)).not.toBeNull();
+  });
+
+  it('gives the store reason first, then the legacy one, then null', () => {
+    expect(readOnlyReasonFor({ readOnlyReason: 'store' }, 'practice')).toBe('store');
+    expect(readOnlyReasonFor({ readOnlyReason: null }, 'practice')).toBe(
+      'Practices moved to Skills',
+    );
+    expect(readOnlyReasonFor({ readOnlyReason: null }, 'technology')).toBe(
+      'Technologies moved to Skills',
+    );
+    expect(readOnlyReasonFor({ readOnlyReason: null }, 'skill')).toBeNull();
   });
 });
 

@@ -16,7 +16,6 @@ describe('loadFormOptions', () => {
     const skills = await store.list('skill');
     const labels = options.skillOptions.map((option) => option.label);
 
-    expect(options.techOptions).toEqual([]);
     expect(options.skillOptions).toHaveLength(skills.length);
     expect(new Set(options.skillOptions.map((option) => option.value))).toEqual(
       new Set(skills.map((skill) => skill.id)),
@@ -31,17 +30,7 @@ describe('loadFormOptions', () => {
     expect(option?.label).toBe((first['name'] as { en: string }).en);
   });
 
-  it('gives technologies only when asked', async () => {
-    const options = await loadFormOptions(store, { needsTechnologies: true });
-
-    expect(options.skillOptions).toEqual([]);
-    expect(options.techOptions.length).toBeGreaterThan(0);
-  });
-
-  it('gives an area with neither flag nothing', async () => {
-    await expect(loadFormOptions(store, {})).resolves.toEqual({
-      skillOptions: [],
-      techOptions: [],
-    });
+  it('gives an area without the flag nothing', async () => {
+    await expect(loadFormOptions(store, {})).resolves.toEqual({ skillOptions: [] });
   });
 });

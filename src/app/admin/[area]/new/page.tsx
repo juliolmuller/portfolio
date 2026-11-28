@@ -16,7 +16,7 @@ export default async function NewPage({
   const area = findArea(slug);
   const config = AREA_CONFIG[slug];
 
-  if (!area || !config || area.singleton) notFound();
+  if (!area || !config || area.singleton || area.legacy) notFound();
 
   const store = getAdminStore();
   const options = await loadFormOptions(store, config);
