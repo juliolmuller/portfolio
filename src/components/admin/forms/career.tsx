@@ -99,25 +99,36 @@ export function ExperienceForm({ skillOptions }: { skillOptions: Option[] }): Re
   );
 }
 
-export function EducationForm(): React.JSX.Element {
+export function EducationForm({ skillOptions }: { skillOptions: Option[] }): React.JSX.Element {
   return (
-    <Section title="Education">
-      <SelectField
-        path="kind"
-        label="Kind"
-        options={[
-          { value: 'degree', label: 'Degree' },
-          { value: 'certification', label: 'Certification' },
-        ]}
-      />
-      <LocalizedField path="title" label="Title" max={120} />
-      <TextField path="institution" label="Institution" maxLength={120} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField path="start" label="Start (YYYY or YYYY-MM, optional)" mono maxLength={7} />
-        <TextField path="end" label="End (YYYY or YYYY-MM, optional)" mono maxLength={7} />
-      </div>
-      <TextField path="url" label="Credential URL (optional)" type="url" />
-      <ToggleField path="visible" label="Visible on the site" />
-    </Section>
+    <>
+      <Section title="Education">
+        <SelectField
+          path="kind"
+          label="Kind"
+          options={[
+            { value: 'degree', label: 'Degree' },
+            { value: 'certification', label: 'Certification' },
+          ]}
+        />
+        <LocalizedField path="title" label="Title" max={120} />
+        <TextField path="institution" label="Institution" maxLength={120} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField path="start" label="Start (YYYY or YYYY-MM, optional)" mono maxLength={7} />
+          <TextField path="end" label="End (YYYY or YYYY-MM, optional)" mono maxLength={7} />
+        </div>
+        <TextField path="url" label="Credential URL (optional)" type="url" />
+        <ToggleField path="visible" label="Visible on the site" />
+      </Section>
+      <Section title="Skills">
+        <CheckboxGroup
+          path="skillIds"
+          label="Skills"
+          options={skillOptions}
+          max={24}
+          hint={<PickHint href="/admin/skills" label="Skills" />}
+        />
+      </Section>
+    </>
   );
 }
