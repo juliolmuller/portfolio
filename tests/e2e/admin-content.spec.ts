@@ -411,7 +411,10 @@ test.describe('singletons and lists', () => {
   test('an existing education entry opens clean with the skills picker', async ({ page }) => {
     await signIn(page);
     await page.goto('/admin/education');
-    await page.getByRole('main').getByRole('link').filter({ hasText: /\S/ }).nth(0).click();
+    // The "New education" link comes first in main; entries are the table links.
+    await page.getByRole('main').getByRole('table').getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/admin\/education\/[^/]+$/);
+    await expect(page).not.toHaveURL(/\/admin\/education\/new$/);
     await hydrated(page);
     await expect(page.getByRole('group', { name: /^Skills/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save and publish' })).toBeDisabled();
