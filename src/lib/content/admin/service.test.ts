@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createFixtureDataset } from '../fixtures/dataset';
 import { createFixturesAdminStore } from './fixtures-store';
-import { createAdminService } from './service';
+import { createAdminService, readSkillUsage, sameUsage, skillUsageOf } from './service';
 import { type AdminDoc } from './types';
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- inferred type is the clearest description
@@ -589,16 +589,7 @@ async function owners(store: Store): Promise<Owners> {
 const skillsOf = (doc: AdminDoc): string[] => (doc['skillIds'] as string[] | undefined) ?? [];
 const byId = (docs: AdminDoc[], id: string): AdminDoc => docs.find((doc) => doc.id === id)!;
 
-function usageOf(all: Owners, skill: string): Record<keyof Owners, string[]> {
-  const linked = (docs: AdminDoc[]): string[] =>
-    docs.filter((doc) => skillsOf(doc).includes(skill)).map((doc) => doc.id);
-
-  return {
-    project: linked(all.project),
-    experience: linked(all.experience),
-    education: linked(all.education),
-  };
-}
+const usageOf = skillUsageOf;
 
 async function pickSkill(store: Store): Promise<{ all: Owners; skill: string }> {
   const all = await owners(store);
@@ -832,5 +823,75 @@ describe('saveSkillUsage', () => {
     expect(await owners(store)).toEqual(all);
     expect(revalidated).toEqual([]);
     expect(audits).toEqual([]);
+  });
+});
+
+describe('skill usage reading', () => {
+  it('lists the owners that link a skill', async () => {
+    const { store } = setup();
+    const { all, skill } = await pickSkill(store);
+    const usage = skillUsageOf(all, skill);
+
+    expect(usage.project).toEqual(
+      all.project.filter((doc) => skillsOf(doc).includes(skill)).map((doc) => doc.id),
+    );
+    expect(usage.project.length).toBeGreaterThan(0);
+    await expect(readSkillUsage(store, skill)).resolves.toEqual(usage);
+  });
+
+  it('compares usages as sets per type', () => {
+    const base = { project: ['a', 'b'], experience: [], education: [] };
+
+    expect(sameUsage(base, { ...base, project: ['b', 'a'] })).toBe(true);
+    expect(sameUsage(base, { ...base, project: ['a'] })).toBe(false);
+    expect(sameUsage(base, { ...base, education: ['a'] })).toBe(false);
+  });
+});
+
+describe('saveSkillUsage with expected', () => {
+  it('conflicts and writes nothing when the stored usage moved on', async () => {
+    const { store, service } = setup();
+    const { all, skill } = await pickSkill(store);
+    const expected = skillUsageOf(all, skill);
+    const owner = all.project.find((doc) => skillsOf(doc).includes(skill))!;
+
+    await store.setSkillLinks([
+      {
+        type: 'project',
+        id: owner.id,
+        skillIds: skillsOf(owner).filter((id) => id !== skill),
+        expectedRev: owner.rev ?? '',
+      },
+    ]);
+
+    const before = await owners(store);
+    const result = await service.saveSkillUsage(skill, expected, expected);
+
+    expect(result).toEqual({ ok: false, kind: 'conflict' });
+    expect(await owners(store)).toEqual(before);
+  });
+
+  it('succeeds when expected matches', async () => {
+    const { store, service } = setup();
+    const { all, skill } = await pickSkill(store);
+    const expected = skillUsageOf(all, skill);
+    const entry = all.education.find((doc) => !skillsOf(doc).includes(skill))!;
+    const result = await service.saveSkillUsage(
+      skill,
+      { ...expected, education: [entry.id] },
+      expected,
+    );
+
+    expect(result).toEqual({ ok: true, changed: 1 });
+  });
+
+  it('rejects an invalid expected', async () => {
+    const { store, service } = setup();
+    const { all, skill } = await pickSkill(store);
+    const result = await service.saveSkillUsage(skill, skillUsageOf(all, skill), {
+      project: [],
+    } as never);
+
+    expect(result).toMatchObject({ ok: false, kind: 'invalid' });
   });
 });
