@@ -368,6 +368,8 @@ test.describe('singletons and lists', () => {
     await page.getByRole('button', { name: 'Save and publish' }).click();
     await published(page);
     await slow.poll(snapshot(page)).toContain(company);
+    // A new document lands on its own URL after saving; reload only from there.
+    await expect(page).toHaveURL(/\/admin\/experience\/[0-9a-f-]{36}$/);
     await page.reload();
     await hydrated(page);
     await expect(page.getByRole('checkbox', { name: 'TypeScript', exact: true })).toBeChecked();

@@ -63,6 +63,7 @@ describe('save', () => {
 
     expect(result.ok).toBe(true);
     expect((doc['techIds'] as string[]).length).toBeGreaterThan(0);
+    expect(skillIds).not.toEqual(doc['skillIds']);
     expect(after['techIds']).toEqual(doc['techIds']);
     expect(after['skillIds']).toEqual(skillIds);
   });
