@@ -138,7 +138,6 @@ test.describe('every area', () => {
       ...AREAS.map((area) => `/admin/${area}`),
       '/admin/projects/new',
       '/admin/skills/new',
-      '/admin/technologies/new',
       '/admin/links/new',
       '/admin/experience/new',
       '/admin/education/new',
@@ -161,7 +160,7 @@ test.describe('every area', () => {
     }
   });
 
-  test('an existing project and technology open in their editors', async ({ page }) => {
+  test('an existing project opens in its editor', async ({ page }) => {
     await signIn(page);
     await page.goto('/admin/projects');
     await page.getByRole('link', { name: 'Pay Bridge' }).first().click();
@@ -316,16 +315,17 @@ test.describe('singletons and lists', () => {
     const label = `E2E enter ${Math.random().toString(36).slice(2, 7)}`;
 
     await signIn(page);
-    await openEditor(page, '/admin/practices/new');
-    await field(page, 'label.en').fill(label);
+    await openEditor(page, '/admin/skills/new');
+    await field(page, 'name.en').fill(label);
     await page.getByText('Copy', { exact: true }).first().click();
     await page.getByRole('button', { name: 'Copy English to Portuguese' }).click();
+    await page.getByLabel('Frontend', { exact: true }).check();
     await page.getByRole('button', { name: 'Save and publish' }).click();
     await published(page);
-    await expect(page).toHaveURL(/\/admin\/practices\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/admin\/skills\/[0-9a-f-]{36}$/);
     await hydrated(page);
 
-    await field(page, 'label.en').fill(`${label} edited`);
+    await field(page, 'name.en').fill(`${label} edited`);
 
     const dialog = await openDeleteDialog(page);
     const confirmation = dialog.getByLabel('Confirmation text');
@@ -340,7 +340,7 @@ test.describe('singletons and lists', () => {
     );
 
     await dialog.getByRole('button', { name: 'Delete permanently' }).click();
-    await expect(page).toHaveURL(/\/admin\/practices$/);
+    await expect(page).toHaveURL(/\/admin\/skills$/);
   });
 
   test('an experience saves without location and with a long summary', async ({ page }) => {
@@ -418,42 +418,6 @@ test.describe('singletons and lists', () => {
     await hydrated(page);
     await expect(page.getByRole('group', { name: /^Skills/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save and publish' })).toBeDisabled();
-  });
-
-  test('a practice: create, copy EN to PT, reorder, hide, delete', async ({ page }) => {
-    const label = `E2E practice ${Math.random().toString(36).slice(2, 7)}`;
-
-    await signIn(page);
-    await openEditor(page, '/admin/practices/new');
-    await field(page, 'label.en').fill(label);
-    await page.getByText('Copy', { exact: true }).first().click();
-    await page.getByRole('button', { name: 'Copy English to Portuguese' }).click();
-    await expect(field(page, 'label.pt')).toHaveValue(label);
-    await page.getByRole('button', { name: 'Save and publish' }).click();
-    await published(page);
-    await slow
-      .poll(async () => (await page.request.get('/api/terminal-content?locale=en')).text())
-      .toContain(label);
-
-    await page.goto('/admin/practices');
-
-    const row = page.locator('tbody tr').filter({ hasText: label });
-
-    await expect(row).toBeVisible();
-    await row.getByRole('button', { name: `Move ${label} up` }).click();
-    await expect(page.getByText('Order saved')).toBeVisible();
-    await row.getByRole('checkbox', { name: `Visible: ${label}` }).uncheck();
-    await slow
-      .poll(async () => (await page.request.get('/api/terminal-content?locale=en')).text())
-      .not.toContain(label);
-
-    await row.getByRole('link', { name: label }).click();
-    await hydrated(page);
-    await openDeleteDialog(page);
-    await page.getByLabel('Confirmation text').fill(label);
-    await page.getByRole('button', { name: 'Delete permanently' }).click();
-    await expect(page).toHaveURL(/\/admin\/practices$/);
-    await expect(page.locator('tbody tr').filter({ hasText: label })).toHaveCount(0);
   });
 
   test('a skill: create with two categories, copy EN to PT, reorder, hide, delete', async ({
@@ -611,23 +575,24 @@ test.describe('singletons and lists', () => {
     const label = `E2E conflict ${Math.random().toString(36).slice(2, 7)}`;
 
     await signIn(page);
-    await openEditor(page, '/admin/practices/new');
-    await fillBoth(page, 'label', label);
+    await openEditor(page, '/admin/skills/new');
+    await fillBoth(page, 'name', label);
+    await page.getByLabel('Frontend', { exact: true }).check();
     await page.getByRole('button', { name: 'Save and publish' }).click();
     await published(page);
-    await expect(page).toHaveURL(/\/admin\/practices\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/admin\/skills\/[0-9a-f-]{36}$/);
 
     const editUrl = page.url();
 
     const other = await context.newPage();
 
     await openEditor(other, editUrl);
-    await fillBoth(other, 'label', `${label} (other)`);
+    await fillBoth(other, 'name', `${label} (other)`);
     await other.getByRole('button', { name: 'Save and publish' }).click();
     await published(other);
     await other.close();
 
-    await field(page, 'label.en').fill(`${label} (mine)`);
+    await field(page, 'name.en').fill(`${label} (mine)`);
     await page.getByRole('button', { name: 'Save and publish' }).click();
 
     const dialog = page.getByRole('dialog', {
@@ -639,58 +604,49 @@ test.describe('singletons and lists', () => {
     await published(page);
     await page.reload();
     await hydrated(page);
-    await expect(field(page, 'label.en')).toHaveValue(`${label} (mine)`);
+    await expect(field(page, 'name.en')).toHaveValue(`${label} (mine)`);
 
     await openDeleteDialog(page);
     await page.getByLabel('Confirmation text').fill(`${label} (mine)`);
     await page.getByRole('button', { name: 'Delete permanently' }).click();
-    await expect(page).toHaveURL(/\/admin\/practices$/);
+    await expect(page).toHaveURL(/\/admin\/skills$/);
   });
 
-  test('a technology is blocked from deletion while a project uses it', async ({ page }) => {
+  test('the Technologies area is read-only and links to Skills', async ({ page }) => {
     await signIn(page);
     await page.goto('/admin/technologies');
+    await expect(page.getByRole('link', { name: 'Technologies (legacy)' }).first()).toBeAttached();
+    await expect(page.getByRole('status').filter({ hasText: 'moved to Skills' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^New technology/ })).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: /^Visible:/ }).first()).toBeDisabled();
+
     await page.getByLabel('Search technologies').fill('TypeScript');
-    await page.getByRole('link', { name: 'TypeScript' }).first().click();
+    await page
+      .getByRole('main')
+      .getByRole('table')
+      .getByRole('link', { name: 'TypeScript' })
+      .first()
+      .click();
     await hydrated(page);
-    await openDeleteDialog(page);
-    await page.getByLabel('Confirmation text').fill('TypeScript');
-    await page.getByRole('button', { name: 'Delete permanently' }).click();
-    await expect(page.getByText('It is still used by:')).toBeVisible();
-    await expect(page).toHaveURL(/\/admin\/technologies\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('status').filter({ hasText: 'moved to Skills' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save and publish' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Delete…' })).toBeDisabled();
+    await expect(page.locator('form input[type=text]').first()).toBeDisabled();
+
+    await page.getByRole('status').getByRole('link', { name: 'Skills' }).click();
+    await expect(page).toHaveURL(/\/admin\/skills$/);
+
+    const response = await page.goto('/admin/technologies/new');
+
+    expect(response?.status()).toBe(404);
   });
 
-  test('a technology with a custom SVG: sanitized, previewed, saved, deleted', async ({ page }) => {
-    const name = `E2E Tech ${Math.random().toString(36).slice(2, 6)}`;
-
+  test('the Practices area is read-only without a New link', async ({ page }) => {
     await signIn(page);
-    await openEditor(page, '/admin/technologies/new');
-    await field(page, 'name').fill(name);
-    await field(page, 'iconSource').selectOption('custom-svg');
-
-    await page
-      .locator('#svg-source')
-      .fill('<svg viewBox="0 0 24 24"><path d="M0 0L5 5" stroke="#000"/></svg>');
-    await page.getByRole('button', { name: 'Use this SVG' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'not supported' })).toBeVisible();
-
-    await page
-      .locator('#svg-source')
-      .fill(
-        '<svg viewBox="0 0 24 24"><script>alert(1)</script><path d="M2 2h20v20H2Z" onclick="x()"/></svg>',
-      );
-    await page.getByRole('button', { name: 'Use this SVG' }).click();
-    await expect(page.getByRole('img', { name: 'Icon preview' })).toBeVisible();
-    await page.getByRole('button', { name: 'Save and publish' }).click();
-    await published(page);
-    await slow
-      .poll(async () => (await page.request.get('/api/terminal-content?locale=en')).text())
-      .toContain(name);
-
-    await openDeleteDialog(page);
-    await page.getByLabel('Confirmation text').fill(name);
-    await page.getByRole('button', { name: 'Delete permanently' }).click();
-    await expect(page).toHaveURL(/\/admin\/technologies$/);
+    await page.goto('/admin/practices');
+    await expect(page.getByRole('link', { name: 'Practices (legacy)' }).first()).toBeAttached();
+    await expect(page.getByRole('status').filter({ hasText: 'moved to Skills' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^New practice/ })).toHaveCount(0);
   });
 
   test('a link with a Devicon icon: searched, previewed, flagged when unknown, saved, deleted', async ({
@@ -746,12 +702,12 @@ test.describe('singletons and lists', () => {
 
 test('saving without a session says the session expired and keeps the edits', async ({ page }) => {
   await signIn(page);
-  await openEditor(page, '/admin/practices/new');
-  await field(page, 'label.en').fill('Unsaved edit');
+  await openEditor(page, '/admin/skills/new');
+  await field(page, 'name.en').fill('Unsaved edit');
   await page.context().clearCookies();
   await page.getByRole('button', { name: 'Save and publish' }).click();
   await expect(page.getByText(/Your session expired/).first()).toBeVisible();
-  await expect(field(page, 'label.en')).toHaveValue('Unsaved edit');
+  await expect(field(page, 'name.en')).toHaveValue('Unsaved edit');
 });
 
 test.describe('uploads', () => {

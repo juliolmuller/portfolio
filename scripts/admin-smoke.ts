@@ -1,7 +1,8 @@
 /**
  * Write-path smoke test against a real Sanity dataset (never production):
- * create, update, conflict, flags, reorder, upload, delete through the same
- * service the admin uses. Leaves the dataset as it found it.
+ * create, update, conflict, flags, reorder, upload, delete a skill through the
+ * same service the admin uses, and check that legacy practices refuse writes.
+ * Leaves the dataset as it found it.
  *
  * Bun run admin:smoke.
  */
@@ -44,65 +45,76 @@ const service = createAdminService(store, {
 });
 
 const label = `Smoke ${Date.now()}`;
+const categories = ['engineering'];
 let id = '';
 
 try {
-  const created = await service.save('practice', null, {
-    label: { en: label, pt: `${label} PT` },
+  const created = await service.save('skill', null, {
+    name: { en: label, pt: `${label} PT` },
+    categories,
     visible: true,
   });
 
-  check(created.ok, 'creates a practice');
+  check(created.ok, 'creates a skill');
 
   if (!created.ok) process.exit(1);
 
   id = created.id;
 
-  const loaded = await store.get('practice', id);
+  const loaded = await store.get('skill', id);
 
   check(
     loaded?.['order'] !== undefined && (loaded.rev ?? '') !== '',
     'reads it back with an order and a revision',
   );
 
-  const bad = await service.save('practice', id, { label: { en: 'x', pt: '' } }, loaded?.rev);
+  const bad = await service.save(
+    'skill',
+    id,
+    { name: { en: 'x', pt: '' }, categories },
+    loaded?.rev,
+  );
 
   check(!bad.ok && bad.kind === 'invalid', 'rejects a missing translation');
 
   const updated = await service.save(
-    'practice',
+    'skill',
     id,
-    { label: { en: `${label} v2`, pt: `${label} v2` }, visible: true },
+    { name: { en: `${label} v2`, pt: `${label} v2` }, categories, visible: true },
     loaded?.rev,
   );
 
   check(updated.ok, 'updates with the loaded revision');
 
   const stale = await service.save(
-    'practice',
+    'skill',
     id,
-    { label: { en: 'late', pt: 'late' } },
+    { name: { en: 'late', pt: 'late' }, categories },
     loaded?.rev,
   );
 
   check(!stale.ok && stale.kind === 'conflict', 'a stale revision is a conflict');
 
-  const hidden = await service.setFlag('practice', id, 'visible', false);
+  const hidden = await service.setFlag('skill', id, 'visible', false);
 
   check(hidden.ok, 'hides it');
-  check((await store.get('practice', id))?.['visible'] === false, 'the flag is stored');
+  check((await store.get('skill', id))?.['visible'] === false, 'the flag is stored');
 
-  const all = (await store.list('practice')).map((doc) => doc.id);
-  const reordered = await service.reorder('practice', [id, ...all.filter((other) => other !== id)]);
+  const all = (await store.list('skill')).map((doc) => doc.id);
+  const reordered = await service.reorder('skill', [id, ...all.filter((other) => other !== id)]);
 
   check(reordered.ok, 'reorders');
 
-  const used = (await store.list('technology'))[0];
+  const legacy = await service.save('practice', null, { label: { en: label, pt: label } });
+
+  check(!legacy.ok && legacy.kind === 'readonly', 'refuses writes to practices (legacy)');
+
+  const used = (await store.list('skill'))[0];
 
   if (used) {
     const refs = await store.referencesTo(used.id);
 
-    console.info(`  (first technology is used by ${refs.length} documents)`);
+    console.info(`  (first skill is used by ${refs.length} documents)`);
   }
 
   const png = await sharp({
@@ -123,9 +135,9 @@ try {
   );
 } finally {
   if (id) {
-    const removed = await service.remove('practice', id);
+    const removed = await service.remove('skill', id);
 
-    check(removed.ok, 'deletes the practice (cleanup)');
+    check(removed.ok, 'deletes the skill (cleanup)');
   }
 }
 
