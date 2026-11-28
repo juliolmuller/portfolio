@@ -206,7 +206,7 @@ function matchCategory(ctx: CommandContext, value: string): SkillCategory | unde
 
   return skillCategories.find(
     (id) =>
-      id === needle
+      id.startsWith(needle)
       || `${id}s` === needle
       || ctx.t(`stack.categories.${id}`).toLowerCase().startsWith(needle),
   );

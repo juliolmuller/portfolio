@@ -321,10 +321,14 @@ test.describe('shell', () => {
     await expect(logOf(page)).toContainText('Curitiba');
     await run(page, 'skills --category frontend');
     await expect(logOf(page)).toContainText('React');
-    await run(page, 'skills --category engineering');
-    await expect(logOf(page)).toContainText('SOLID');
+    // The log accumulates, so each check must name text only its own command
+    // prints: the file has the skill names, the command also has the heading.
+    await expect(logOf(page)).not.toContainText('SOLID');
     await run(page, 'cat ~/stack/engineering.txt');
     await expect(logOf(page)).toContainText('SOLID');
+    await expect(logOf(page)).not.toContainText('Software engineering');
+    await run(page, 'skills --category engineering');
+    await expect(logOf(page)).toContainText('Software engineering');
   });
 
   test('persists across reload; closing ends the log but keeps history', async ({ page }) => {

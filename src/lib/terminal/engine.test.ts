@@ -111,6 +111,8 @@ describe.each(LOCALES)('commands (%s)', (locale) => {
     const labelPrefix = translator(locale)('stack.categories.engineering').slice(0, 4);
 
     expect(flatten(await harness.run(`skills --category ${labelPrefix}`))).toBe(engineering);
+    // An id prefix resolves too, like the completion offers it.
+    expect(flatten(await harness.run('skills --category eng'))).toBe(engineering);
     expect(flatten(await harness.run('skills --category nope'))).toContain('nope');
     expect(flatten(await harness.run('skills --category nope'))).toContain('engineering');
   });
@@ -128,7 +130,11 @@ describe.each(LOCALES)('commands (%s)', (locale) => {
     const harness = await createHarness(locale, { loadContent: async () => snapshot });
 
     // "React Native" stays; only the exact name must be gone.
-    expect(flatten(await harness.run('skills'))).not.toMatch(/(^|· )React( ·|$)/m);
+    const exactReact = /(^|· )React( ·|$)/m;
+    const visible = await createHarness(locale);
+
+    expect(flatten(await visible.run('skills'))).toMatch(exactReact);
+    expect(flatten(await harness.run('skills'))).not.toMatch(exactReact);
   });
 
   it('projects lists visible projects only and filters', async () => {
