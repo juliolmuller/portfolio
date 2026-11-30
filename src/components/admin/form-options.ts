@@ -49,7 +49,7 @@ async function loadOwnerOptions(store: AdminStore): Promise<FormOptions['ownerOp
   const options = async (
     type: 'education' | 'experience' | 'project',
     label: (doc: AdminDoc) => string | undefined,
-  ): Promise<FormOptions['skillOptions']> =>
+  ): Promise<FormOptions['ownerOptions']['project']> =>
     (await store.list(type))
       .map((doc) => ({ value: doc.id, label: label(doc) || doc.id }))
       .sort(byLabel);

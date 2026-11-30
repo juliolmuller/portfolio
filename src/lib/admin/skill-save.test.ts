@@ -86,6 +86,44 @@ describe('saveSkillWithUsage', () => {
     });
   });
 
+  it('reports a malformed usage as a partial save', async () => {
+    const service = fakeService({ ok: true, changed: 0 });
+    const outcome = await run(service, { project: 'nope' });
+
+    expect(service.saveSkillUsage).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({
+      ok: true,
+      id: 'skill.1',
+      linkError: { message: expect.stringContaining('Skill saved; links not saved') },
+    });
+  });
+
+  it('reports a thrown links write as a partial save', async () => {
+    const service = fakeService({ ok: true, changed: 0 });
+
+    service.saveSkillUsage.mockRejectedValue(new Error('network'));
+
+    const outcome = await run(service, { ...empty, project: ['project.a'] });
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      id: 'skill.1',
+      linkError: {
+        message:
+          'Skill saved; links not saved: the links could not be written. Reload and try again.',
+      },
+    });
+  });
+
+  it('falls back to a generic reason when invalid has no messages', async () => {
+    const service = fakeService({ ok: false, kind: 'invalid', formErrors: [], fieldErrors: {} });
+    const outcome = await run(service, { ...empty, project: ['project.a'] });
+
+    expect(outcome).toMatchObject({
+      linkError: { message: expect.stringContaining('invalid links') },
+    });
+  });
+
   it('reports read-only', async () => {
     const service = fakeService({ ok: false, kind: 'readonly' });
     const outcome = await run(service, { ...empty, project: ['a'] });

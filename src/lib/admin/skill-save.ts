@@ -78,7 +78,19 @@ export async function saveSkillWithUsage(
 
   if (sameUsage(usage.data, baseline)) return { ...saved, usage: usage.data };
 
-  const result = await service.saveSkillUsage(saved.id, usage.data, baseline);
+  let result: Awaited<ReturnType<Service['saveSkillUsage']>>;
+
+  try {
+    result = await service.saveSkillUsage(saved.id, usage.data, baseline);
+  } catch {
+    // The skill is already stored: report a partial save so the editor learns
+    // its id instead of failing the whole action (a retry would duplicate it).
+    return {
+      ...saved,
+      usage: usage.data,
+      linkError: { message: partial('the links could not be written'), fieldErrors: {} },
+    };
+  }
 
   if (result.ok) return { ...saved, usage: usage.data };
 
@@ -90,7 +102,8 @@ export async function saveSkillWithUsage(
       reason = 'the links changed elsewhere';
       break;
     case 'invalid':
-      reason = [...result.formErrors, ...Object.values(result.fieldErrors)].join('; ');
+      reason =
+        [...result.formErrors, ...Object.values(result.fieldErrors)].join('; ') || 'invalid links';
       fieldErrors = remapFieldErrors(result.fieldErrors);
       break;
     case 'missing':
