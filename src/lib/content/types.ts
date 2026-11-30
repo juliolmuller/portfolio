@@ -5,7 +5,6 @@ import {
   type ProjectStatus,
   type SkillCategory,
   type SvgData,
-  type TechCategory,
   type TitleFont,
 } from './schema';
 
@@ -100,23 +99,6 @@ export interface RecommendedProfile {
 }
 
 export type TechIcon = { monogram: string } | SvgData;
-
-export interface Technology {
-  brandColor?: string;
-  category: TechCategory;
-  icon: TechIcon;
-  id: string;
-  name: string;
-  order: number;
-  priority: 1 | 2 | 3;
-  url?: string;
-}
-
-export interface Practice {
-  id: string;
-  label: string;
-  order: number;
-}
 
 export interface GalleryImage extends ImageRef {
   caption?: string;

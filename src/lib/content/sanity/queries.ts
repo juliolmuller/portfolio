@@ -117,12 +117,6 @@ export const EDUCATION_QUERY = /* groq */ `{
   "skills": ${SKILL_REFS}
 }`;
 
-export const TECHNOLOGIES_QUERY = /* groq */ `*[_type == "technology" && ${VISIBLE}] | order(order asc, name asc){${TECHNOLOGY_FIELDS}
-}`;
-
-export const PRACTICES_QUERY = /* groq */ `*[_type == "practice" && ${VISIBLE}] | order(order asc){${PRACTICE_FIELDS}
-}`;
-
 export const SKILLS_QUERY = /* groq */ `*[_type == "skill" && ${VISIBLE}] | order(order asc, name.en asc){${SKILL_FIELDS}
 }`;
 

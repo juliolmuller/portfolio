@@ -102,8 +102,6 @@ export function createFixtureSource(
       }),
     education: () =>
       read({ entries: dataset.education.filter(isVisible), skills: skillRefs(dataset) }),
-    technologies: () => read(dataset.technology.filter(isVisible)),
-    practices: () => read(dataset.practice.filter(isVisible)),
     skills: () => read(dataset.skill.filter(isVisible)),
   };
 }
