@@ -30,7 +30,36 @@ describe('loadFormOptions', () => {
     expect(option?.label).toBe((first['name'] as { en: string }).en);
   });
 
-  it('gives an area without the flag nothing', async () => {
-    await expect(loadFormOptions(store, {})).resolves.toEqual({ skillOptions: [] });
+  it('gives an area with neither flag nothing', async () => {
+    await expect(loadFormOptions(store, {})).resolves.toEqual({
+      skillOptions: [],
+      ownerOptions: { project: [], experience: [], education: [] },
+    });
+  });
+
+  it('gives sorted owner options only when asked', async () => {
+    const options = await loadFormOptions(store, { needsSkillOwners: true });
+    const projects = await store.list('project');
+    const experience = await store.list('experience');
+    const labels = options.ownerOptions.project.map((option) => option.label);
+
+    expect(options.skillOptions).toEqual([]);
+    expect(options.ownerOptions.project).toHaveLength(projects.length);
+    expect(options.ownerOptions.education.length).toBeGreaterThan(0);
+    expect(labels).toEqual(
+      [...labels].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })),
+    );
+
+    const job = experience[0]!;
+
+    expect(options.ownerOptions.experience.find((item) => item.value === job.id)?.label).toBe(
+      job['company'],
+    );
+
+    const project = projects[0]!;
+
+    expect(options.ownerOptions.project.find((item) => item.value === project.id)?.label).toBe(
+      (project['title'] as { en: string }).en,
+    );
   });
 });

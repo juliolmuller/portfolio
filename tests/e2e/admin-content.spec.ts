@@ -487,6 +487,86 @@ test.describe('singletons and lists', () => {
     }
   });
 
+  test('a skill links to a project from "Used in", reports a conflict, and unlinks', async ({
+    page,
+    context,
+  }) => {
+    const name = `E2E skill used ${Math.random().toString(36).slice(2, 7)}`;
+    const save = page.getByRole('button', { name: 'Save and publish' });
+    const projects = page.getByRole('group', { name: /^Projects/ });
+
+    await signIn(page);
+    await openEditor(page, '/admin/skills/new');
+    await field(page, 'name.en').fill(name);
+    await page.getByText('Copy', { exact: true }).first().click();
+    await page.getByRole('button', { name: 'Copy English to Portuguese' }).click();
+    await page.getByLabel('Frontend', { exact: true }).check();
+
+    const first = projects.getByRole('checkbox').first();
+    const title = (
+      await first.evaluate((input: HTMLInputElement) => input.closest('label')?.textContent ?? '')
+    ).trim();
+
+    await first.check();
+    await save.click();
+    await published(page);
+    await expect(page).toHaveURL(/\/admin\/skills\/[0-9a-f-]{36}$/);
+    await expect(first).toBeChecked();
+
+    const skillUrl = page.url();
+    const openProject = async (target: Page): Promise<void> => {
+      await target.goto('/admin/projects');
+      await target.getByRole('link', { name: title, exact: true }).first().click();
+      await hydrated(target);
+    };
+    const projectHasSkill = async (target: Page): Promise<boolean> => {
+      await target.getByRole('searchbox', { name: 'Filter skills' }).fill(name);
+
+      return target.getByLabel(name, { exact: true }).isChecked();
+    };
+
+    await openProject(page);
+    expect(await projectHasSkill(page)).toBe(true);
+
+    // Unlinking from the skill side removes it from the project.
+    await openEditor(page, skillUrl);
+    await first.uncheck();
+    await save.click();
+    await published(page);
+    await openProject(page);
+    expect(await projectHasSkill(page)).toBe(false);
+
+    // A change made elsewhere makes the next link save a conflict.
+    await openEditor(page, skillUrl);
+    await first.check();
+
+    const other = await context.newPage();
+
+    await openProject(other);
+    await other.getByRole('searchbox', { name: 'Filter skills' }).fill(name);
+    await other.getByLabel(name, { exact: true }).check();
+    await other.getByRole('button', { name: 'Save and publish' }).click();
+    await published(other);
+    await other.close();
+
+    await save.click();
+    await expect(page.getByRole('alert').first()).toContainText(
+      'Skill saved; links not saved: the links changed elsewhere. Reload and try again.',
+    );
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
+
+    // Clean up: unlink, then delete (deleting is blocked while in use).
+    await openEditor(page, skillUrl);
+    await expect(first).toBeChecked();
+    await first.uncheck();
+    await save.click();
+    await published(page);
+    await openDeleteDialog(page);
+    await page.getByLabel('Confirmation text').fill(name);
+    await page.getByRole('button', { name: 'Delete permanently' }).click();
+    await expect(page).toHaveURL(/\/admin\/skills$/);
+  });
+
   test('a skill with a custom SVG: previewed, cloud toggle enabled, saved, deleted', async ({
     page,
   }) => {

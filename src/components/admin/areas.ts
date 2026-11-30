@@ -3,7 +3,7 @@ import { type DocumentType } from '@/lib/content/schema';
 export interface AreaMeta {
   label: string;
   /**
-   * Frozen after the move to Skills (D101): read-only, no "New …", marked
+   * Frozen after the move to Skills (D102): read-only, no "New …", marked
    * "(legacy)" in the sidebar.
    */
   legacy?: true;

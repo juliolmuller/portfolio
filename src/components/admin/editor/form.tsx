@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { deleteDocumentAction, saveDocumentAction } from '@/lib/admin/actions';
 import { fieldId, getIn, setIn } from '@/lib/admin/path';
+import { type EditorSaveOutcome } from '@/lib/admin/skill-save';
 import { getSessionStatus, renewSession } from '@/lib/auth/actions';
 import { type FieldErrors } from '@/lib/content/admin/normalize';
 import { type Reference } from '@/lib/content/admin/types';
@@ -110,6 +111,9 @@ export function DocumentEditor({
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
+  // A new document created by a save whose links step failed: later saves update it.
+  const [savedId, setSavedId] = useState<null | string>(null);
+  const currentId = savedId ?? id;
   const summaryRef = useRef<HTMLDivElement>(null);
   // Lets tests (and impatient fingers) know the form is interactive.
   const hydrated = useSyncExternalStore(
@@ -197,18 +201,49 @@ export function DocumentEditor({
     setSaving(true);
 
     try {
-      const outcome = await saveDocumentAction(type, id, values, overwrite ? undefined : rev);
+      const outcome: EditorSaveOutcome = await saveDocumentAction(
+        type,
+        currentId,
+        values,
+        overwrite ? undefined : rev,
+        baseline['usage'],
+      );
 
       if (outcome.ok) {
-        setValues(outcome.doc);
-        setBaseline(outcome.doc);
+        const editUrl = `${basePath}/${idToSegment(type as DocumentType, outcome.id)}`;
+        const { linkError } = outcome;
+
         setRev(outcome.rev);
+
+        if (linkError) {
+          // The skill is saved, its links are not: stay dirty and keep the ticks.
+          setValues({ ...outcome.doc, usage: values['usage'] });
+          setBaseline({ ...outcome.doc, usage: baseline['usage'] });
+          setErrors(linkError.fieldErrors);
+          setFormErrors([linkError.message]);
+          toast('Skill saved; links not saved', 'error');
+          requestAnimationFrame(() => summaryRef.current?.focus());
+
+          if (!currentId && !singleton) {
+            setSavedId(outcome.id);
+            window.history.replaceState(null, '', editUrl);
+          }
+
+          return;
+        }
+
+        const next =
+          'usage' in values
+            ? { ...outcome.doc, usage: outcome.usage ?? values['usage'] }
+            : outcome.doc;
+
+        setValues(next);
+        setBaseline(next);
         setErrors({});
         setFormErrors([]);
         toast('Published · public pages refreshed', 'success');
 
-        if (!id && !singleton)
-          router.replace(`${basePath}/${idToSegment(type as DocumentType, outcome.id)}`);
+        if (!currentId && !singleton) router.replace(editUrl);
 
         return;
       }
@@ -306,10 +341,10 @@ export function DocumentEditor({
 
         <div className="mt-8 flex flex-col gap-8">{children}</div>
 
-        {id && !singleton && deleteConfirm ? (
+        {currentId && !singleton && deleteConfirm ? (
           <DeleteSection
             type={type}
-            id={id}
+            id={currentId}
             rev={rev}
             confirmText={deleteConfirm}
             basePath={basePath}

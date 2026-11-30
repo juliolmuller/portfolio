@@ -56,7 +56,7 @@ export type FlagOutcome =
 /**
  * The owners (by id) that should link a skill, per owner type.
  */
-const skillUsageSchema = z.object({
+export const skillUsageSchema = z.object({
   education: z.array(documentIdSchema),
   experience: z.array(documentIdSchema),
   project: z.array(documentIdSchema),
@@ -76,6 +76,48 @@ const OWNER_NOUN: Record<SkillLinkOwner, string> = {
   education: 'education entry',
 };
 
+/**
+ * The ids, in list order, of the owners whose `skillIds` include the skill.
+ */
+export function skillUsageOf(
+  lists: Record<SkillLinkOwner, AdminDoc[]>,
+  skillId: string,
+): SkillUsage {
+  const linked = (owners: AdminDoc[]): string[] =>
+    owners
+      .filter((owner) => ((owner['skillIds'] as string[] | undefined) ?? []).includes(skillId))
+      .map((owner) => owner.id);
+
+  return {
+    project: linked(lists.project),
+    experience: linked(lists.experience),
+    education: linked(lists.education),
+  };
+}
+
+/**
+ * Reads where a skill is used, straight from the owners (D93).
+ */
+export async function readSkillUsage(store: AdminStore, skillId: string): Promise<SkillUsage> {
+  const lists = await Promise.all(
+    SKILL_OWNER_TYPES.map(async (type) => [type, await store.list(type)] as const),
+  );
+
+  return skillUsageOf(Object.fromEntries(lists) as Record<SkillLinkOwner, AdminDoc[]>, skillId);
+}
+
+/**
+ * Two usages are the same when each type holds the same set of ids.
+ */
+export function sameUsage(a: SkillUsage, b: SkillUsage): boolean {
+  return SKILL_OWNER_TYPES.every((type) => {
+    const left = new Set(a[type]);
+    const right = new Set(b[type]);
+
+    return left.size === right.size && [...left].every((id) => right.has(id));
+  });
+}
+
 const META_KEYS = ['id', 'rev', 'updatedAt', 'isFixture', 'order'];
 
 const invalid = (fieldErrors: FieldErrors, formErrors: string[] = []): SaveOutcome => ({
@@ -89,7 +131,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * Types frozen after the move to Skills (D101), with the reason shown in the
+ * Types frozen after the move to Skills (D102), with the reason shown in the
  * admin. Every mutation on them is refused.
  */
 export const LEGACY_TYPES = {
@@ -122,7 +164,11 @@ export function createAdminService(
   remove(type: DocumentType, id: string, rev?: string): Promise<DeleteOutcome>;
   reorder(type: DocumentType, ids: string[]): Promise<FlagOutcome>;
   save(type: DocumentType, id: null | string, values: unknown, rev?: string): Promise<SaveOutcome>;
-  saveSkillUsage(skillId: string, usage: SkillUsage): Promise<SkillUsageOutcome>;
+  saveSkillUsage(
+    skillId: string,
+    usage: SkillUsage,
+    expected?: SkillUsage,
+  ): Promise<SkillUsageOutcome>;
   setFlag(
     type: DocumentType,
     id: string,
@@ -353,9 +399,15 @@ export function createAdminService(
     /**
      * Makes `usage` the set of owners that link the skill: appends the skill to
      * owners that gain it and removes it from the ones that drop it, in one
-     * all-or-nothing write. Other links keep their order.
+     * all-or-nothing write. Other links keep their order. With `expected`, the
+     * write is refused (`conflict`) when the stored usage no longer matches
+     * it.
      */
-    async saveSkillUsage(skillId: string, usage: SkillUsage): Promise<SkillUsageOutcome> {
+    async saveSkillUsage(
+      skillId: string,
+      usage: SkillUsage,
+      expected?: SkillUsage,
+    ): Promise<SkillUsageOutcome> {
       if (readonly) return { ok: false, kind: 'readonly' };
 
       // A missing key must not read as "no owners" and unlink the skill everywhere.
@@ -363,6 +415,13 @@ export function createAdminService(
 
       if (!parsed.success) {
         return { ok: false, kind: 'invalid', ...toFieldErrors(parsed.error.issues) };
+      }
+
+      const parsedExpected =
+        expected === undefined ? undefined : skillUsageSchema.safeParse(expected);
+
+      if (parsedExpected && !parsedExpected.success) {
+        return { ok: false, kind: 'invalid', ...toFieldErrors(parsedExpected.error.issues) };
       }
 
       if (!(await store.get('skill', skillId))) return { ok: false, kind: 'missing' };
@@ -374,6 +433,16 @@ export function createAdminService(
       const lists = await Promise.all(
         SKILL_OWNER_TYPES.map(async (type) => [type, await store.list(type)] as const),
       );
+
+      if (
+        parsedExpected?.success
+        && !sameUsage(
+          skillUsageOf(Object.fromEntries(lists) as Record<SkillLinkOwner, AdminDoc[]>, skillId),
+          parsedExpected.data,
+        )
+      ) {
+        return { ok: false, kind: 'conflict' };
+      }
 
       for (const [type, owners] of lists) {
         const byId = new Map(owners.map((owner) => [owner.id, owner]));

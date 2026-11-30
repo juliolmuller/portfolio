@@ -13,6 +13,7 @@ import { PracticeForm, TechnologyForm } from './forms/stack';
 type Values = Record<string, unknown>;
 
 export interface FormOptions {
+  ownerOptions: Record<'education' | 'experience' | 'project', Option[]>;
   skillOptions: Option[];
 }
 
@@ -33,6 +34,11 @@ export interface AreaConfig {
    * Text to type before deleting, and the editor title.
    */
   name(doc: AdminDoc): string;
+  /**
+   * The form picks the projects, jobs and education entries that use a skill:
+   * the page loads `ownerOptions`.
+   */
+  needsSkillOwners?: boolean;
   /**
    * The form picks skills: the page loads `skillOptions`.
    */
@@ -184,8 +190,10 @@ export const AREA_CONFIG: Record<string, AreaConfig> = {
       showInCloud: false,
       priority: 2,
       visible: true,
+      usage: { project: [], experience: [], education: [] },
     }),
     Form: SkillForm,
+    needsSkillOwners: true,
   },
 
   technologies: {

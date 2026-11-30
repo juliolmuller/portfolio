@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 /**
- * Explains that a legacy area is frozen and points to Skills (D101).
+ * Explains that a legacy area is frozen and points to Skills (D102).
  */
 export function LegacyNotice({ label }: { label: string }): React.JSX.Element {
   return (

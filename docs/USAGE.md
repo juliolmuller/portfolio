@@ -37,7 +37,7 @@ The **dashboard** shows counts of visible and hidden items per area, a **Needs a
 
 Areas (sidebar on desktop, tab bar on phones): **Profile, Links, Recommended, Projects, Experience, Education, Skills, Technologies (legacy, read-only), Practices (legacy, read-only), Contact, Resume.**
 
-Technologies and Practices moved to **Skills** (D93, D101). Their lists and editors only show the frozen originals: nothing can be saved, toggled, reordered or deleted there, and there is no "New …" button. Edit those items in Skills.
+Technologies and Practices moved to **Skills** (D93, D102). Their lists and editors only show the frozen originals: nothing can be saved, toggled, reordered or deleted there, and there is no "New …" button. Edit those items in Skills.
 
 How every area behaves:
 
@@ -118,7 +118,9 @@ Not editable in the admin (change the code and redeploy):
 
 ### Skills
 
-**Skills → New skill.** Name in both languages (60 characters). Categories: tick one or more; the first one ticked is the main category and the list shows them in stored order (untick and re-tick to change the main one). Website (optional, https only). Visible. Technologies and Practices are frozen (read-only, D101); the public pages and the terminal read skills, and only the `/tech-icons` logo route still falls back to technologies. Projects, experience and education entries pick skills in their forms. In the terminal, `skills` and `~/stack/` list skills by category (a skill under each of its categories); the former practices sit under Software engineering (`~/stack/engineering.txt`, no more `practices.txt`). In fixtures mode the Skills list starts with a copy of every technology and practice.
+**Skills → New skill.** Name in both languages (60 characters). Categories: tick one or more; the first one ticked is the main category and the list shows them in stored order (untick and re-tick to change the main one). Website (optional, https only). Visible. Technologies and Practices are frozen (read-only, D102); the public pages and the terminal read skills, and only the `/tech-icons` logo route still falls back to technologies. Projects, experience and education entries pick skills in their forms. In the terminal, `skills` and `~/stack/` list skills by category (a skill under each of its categories); the former practices sit under Software engineering (`~/stack/engineering.txt`, no more `practices.txt`). In fixtures mode the Skills list starts with a copy of every technology and practice.
+
+**Used in.** The last section ticks the projects, jobs (Experience) and education entries that use the skill. It edits the same links as the Skills picker in those forms, so both sides always agree, and a new skill can be linked in the same save. Links are written only when you change the ticks. If you see "Skill saved; links not saved: … Reload and try again.", the skill itself was published but the links were not (for example they changed elsewhere, or an item is full): reload and tick them again. A new skill is not created twice if you save again.
 
 **Icon.** Choose Simple Icons, Devicon, Custom SVG or Monogram, with the same search and live preview as technologies, or **No icon**. A monogram left empty is generated from the English name. **Skills cloud.** "Show in the skills cloud" is only available once an icon is set (a name for Simple Icons and Devicon, an applied SVG for Custom SVG, or a monogram); choosing No icon turns it off, and the server never stores it without an icon. Prominence and Brand color only matter in the cloud. The Skills list has an "In cloud" column (Yes/No) you can filter on.
 

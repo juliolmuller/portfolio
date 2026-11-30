@@ -183,7 +183,7 @@ Edits made outside the admin (Studio, the Sanity Manage UI) reach the site throu
 - updates with the loaded revision, then proves a stale revision is a conflict;
 - hides it (a flag patch), reorders, and checks reference lookups;
 - processes and uploads an image and checks the CDN metadata;
-- refuses a write to a practice (legacy, read-only, D101);
+- refuses a write to a practice (legacy, read-only, D102);
 - deletes the skill.
 
 Last run: the practice version passed on `development`; the skill version has not been run there yet (owner step). Leftovers: the uploaded test image stays as an unreferenced asset (remove it in Manage → Media if you care), and the reorder renumbered the skills' `order` values (the relative order is unchanged; `sanity:seed --reset` restores the seed).
