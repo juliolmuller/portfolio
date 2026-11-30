@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { AREAS } from '@/components/admin/areas';
+
 import { createFixtureDataset } from '../fixtures/dataset';
 import { createFixturesAdminStore } from './fixtures-store';
-import { createAdminService, readOnlyReasonFor } from './service';
+import { createAdminService, LEGACY_TYPES, readOnlyReasonFor } from './service';
 import { type AdminDoc } from './types';
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- inferred type is the clearest description
@@ -594,6 +596,12 @@ describe('legacy types', () => {
 
     expect(await service.remove('technology', techId)).toEqual({ ok: false, kind: 'readonly' });
     expect(await store.get('technology', techId)).not.toBeNull();
+  });
+
+  it('marks exactly the legacy types as legacy areas', () => {
+    const legacyAreaTypes = AREAS.filter((area) => area.legacy).map((area) => area.type);
+
+    expect([...legacyAreaTypes].sort()).toEqual(Object.keys(LEGACY_TYPES).sort());
   });
 
   it('gives the store reason first, then the legacy one, then null', () => {

@@ -6,9 +6,9 @@ import Link from 'next/link';
 export function LegacyNotice({ label }: { label: string }): React.JSX.Element {
   return (
     <>
-      {label} moved to Skills. This area is read-only and stays only until the move is complete;
-      edit them in{' '}
-      <Link href="/admin/skills" className="inline-flex min-h-11 items-center px-1 underline">
+      {label} moved to Skills. This area is read-only and stays only until it is removed; edit those
+      items in{' '}
+      <Link href="/admin/skills" className="underline">
         Skills
       </Link>
       .
