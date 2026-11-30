@@ -35,7 +35,9 @@ Every login answer takes at least 800 ms whether it succeeds or not; that is del
 
 The **dashboard** shows counts of visible and hidden items per area, a **Needs attention** list, recent changes and two buttons (**Revalidate all public pages**, **Open public site**). **Needs attention** flags: missing Portuguese, images without alt text, project titles or summaries outside their length ranges, thin write-ups (under 150 words in a language) and more than six featured projects.
 
-Areas (sidebar on desktop, tab bar on phones): **Profile, Links, Recommended, Projects, Experience, Education, Skills, Technologies, Practices, Contact, Resume.**
+Areas (sidebar on desktop, tab bar on phones): **Profile, Links, Recommended, Projects, Experience, Education, Skills, Technologies (legacy, read-only), Practices (legacy, read-only), Contact, Resume.**
+
+Technologies and Practices moved to **Skills** (D93, D102). Their lists and editors only show the frozen originals: nothing can be saved, toggled, reordered or deleted there, and there is no "New …" button. Edit those items in Skills.
 
 How every area behaves:
 
@@ -116,7 +118,7 @@ Not editable in the admin (change the code and redeploy):
 
 ### Skills
 
-**Skills → New skill.** Name in both languages (60 characters). Categories: tick one or more; the first one ticked is the main category and the list shows them in stored order (untick and re-tick to change the main one). Website (optional, https only). Visible. Technologies and Practices still drive most of the public site until the switch; so far the Stack section, the experience chips in the resume, the project pages and the terminal read skills. Projects and experience entries pick skills in their forms. In the terminal, `skills` and `~/stack/` list skills by category (a skill under each of its categories); the former practices sit under Software engineering (`~/stack/engineering.txt`, no more `practices.txt`). In fixtures mode the Skills list starts with a copy of every technology and practice.
+**Skills → New skill.** Name in both languages (60 characters). Categories: tick one or more; the first one ticked is the main category and the list shows them in stored order (untick and re-tick to change the main one). Website (optional, https only). Visible. Technologies and Practices are frozen (read-only, D102); the public pages and the terminal read skills, and only the `/tech-icons` logo route still falls back to technologies. Projects, experience and education entries pick skills in their forms. In the terminal, `skills` and `~/stack/` list skills by category (a skill under each of its categories); the former practices sit under Software engineering (`~/stack/engineering.txt`, no more `practices.txt`). In fixtures mode the Skills list starts with a copy of every technology and practice.
 
 **Used in.** The last section ticks the projects, jobs (Experience) and education entries that use the skill. It edits the same links as the Skills picker in those forms, so both sides always agree, and a new skill can be linked in the same save. Links are written only when you change the ticks. If you see "Skill saved; links not saved: … Reload and try again.", the skill itself was published but the links were not (for example they changed elsewhere, or an item is full): reload and tick them again. A new skill is not created twice if you save again.
 
@@ -133,7 +135,7 @@ The site launches with fictional demo data (flagged `isFixture`). Replace all of
 - [ ] Recommended: real people, or hide the section.
 - [ ] Contact: real email, booking URL, call to action; phone only if wanted.
 - [ ] Resume: PDFs in English and Portuguese.
-- [ ] Technologies: confirm the mobile and desktop frameworks (none are seeded on purpose).
+- [ ] Skills: confirm the mobile and desktop frameworks (none are seeded on purpose).
 - [ ] After launch: Search Console / Bing verification ([SEO.md](./SEO.md)) and the Sanity webhook ([SANITY.md](./SANITY.md)).
 
 ## 6. Editing outside the admin

@@ -5,7 +5,7 @@ import { readSkillUsage, type SkillUsage } from '@/lib/content/admin/service';
 
 import { type AreaConfig, type FormOptions } from './area-config';
 
-type Flags = Pick<AreaConfig, 'needsSkillOwners' | 'needsSkills' | 'needsTechnologies'>;
+type Flags = Pick<AreaConfig, 'needsSkillOwners' | 'needsSkills'>;
 
 const byLabel = (a: { label: string }, b: { label: string }): number =>
   a.label.localeCompare(b.label, 'en', { sensitivity: 'base' });
@@ -15,15 +15,14 @@ const byLabel = (a: { label: string }, b: { label: string }): number =>
  * for.
  */
 export async function loadFormOptions(store: AdminStore, config: Flags): Promise<FormOptions> {
-  const [skillOptions, techOptions, ownerOptions] = await Promise.all([
+  const [skillOptions, ownerOptions] = await Promise.all([
     config.needsSkills ? loadSkillOptions(store) : [],
-    config.needsTechnologies ? loadTechOptions(store) : [],
     config.needsSkillOwners
       ? loadOwnerOptions(store)
       : { education: [], experience: [], project: [] },
   ]);
 
-  return { skillOptions, techOptions, ownerOptions };
+  return { skillOptions, ownerOptions };
 }
 
 /**
@@ -62,11 +61,4 @@ async function loadOwnerOptions(store: AdminStore): Promise<FormOptions['ownerOp
   ]);
 
   return { project, experience, education };
-}
-
-async function loadTechOptions(store: AdminStore): Promise<FormOptions['techOptions']> {
-  return (await store.list('technology')).map((tech) => ({
-    value: tech.id,
-    label: String(tech['name'] ?? tech.id),
-  }));
 }

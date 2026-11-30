@@ -31,7 +31,7 @@ interface CollectionListProps {
    */
   filterColumns?: number[];
   hasFeatured?: boolean;
-  newHref: string;
+  newHref: null | string;
   plural: string;
   readOnly: boolean;
   rows: ListRow[];
@@ -155,18 +155,20 @@ export function CollectionList({
             </select>
           </div>
         ))}
-        <Link
-          href={newHref}
-          prefetch={false}
-          aria-disabled={readOnly || undefined}
-          className={cn(
-            smallButton,
-            'bg-text-1 text-bg-0',
-            readOnly && 'pointer-events-none opacity-40',
-          )}
-        >
-          New {singular}
-        </Link>
+        {newHref === null ? null : (
+          <Link
+            href={newHref}
+            prefetch={false}
+            aria-disabled={readOnly || undefined}
+            className={cn(
+              smallButton,
+              'bg-text-1 text-bg-0',
+              readOnly && 'pointer-events-none opacity-40',
+            )}
+          >
+            New {singular}
+          </Link>
+        )}
       </div>
 
       {narrowed ? (

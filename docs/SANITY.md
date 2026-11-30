@@ -178,13 +178,14 @@ Edits made outside the admin (Studio, the Sanity Manage UI) reach the site throu
 
 `bun run admin:smoke` drives the real Sanity store and the admin service on the dataset in `.env.local`. It refuses `production`, needs `SANITY_WRITE_TOKEN`, and cleans up after itself:
 
-- creates a practice and reads it back with an order and a revision;
+- creates a skill and reads it back with an order and a revision;
 - rejects a missing translation;
 - updates with the loaded revision, then proves a stale revision is a conflict;
 - hides it (a flag patch), reorders, and checks reference lookups;
 - processes and uploads an image and checks the CDN metadata;
-- deletes the practice.
+- refuses a write to a practice (legacy, read-only, D102);
+- deletes the skill.
 
-Last run: `development`, all checks passed. Leftovers: the uploaded test image stays as an unreferenced asset (remove it in Manage → Media if you care), and the reorder renumbered the practices' `order` values (the relative order is unchanged; `sanity:seed --reset` restores the seed).
+Last run: the practice version passed on `development`; the skill version has not been run there yet (owner step). Leftovers: the uploaded test image stays as an unreferenced asset (remove it in Manage → Media if you care), and the reorder renumbered the skills' `order` values (the relative order is unchanged; `sanity:seed --reset` restores the seed).
 
 To try the UI itself, run the app with `CONTENT_SOURCE=sanity`, `SANITY_DATASET=development`, an admin password and `SESSION_SECRET`, sign in through the terminal, edit something, and confirm the change on the public page. Do not point it at `production` until you are ready to enter real content.

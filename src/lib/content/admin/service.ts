@@ -130,6 +130,30 @@ const invalid = (fieldErrors: FieldErrors, formErrors: string[] = []): SaveOutco
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/**
+ * Types frozen after the move to Skills (D102), with the reason shown in the
+ * admin. Every mutation on them is refused.
+ */
+export const LEGACY_TYPES = {
+  technology: 'Technologies moved to Skills',
+  practice: 'Practices moved to Skills',
+} as const satisfies Partial<Record<DocumentType, string>>;
+
+export function legacyReason(type: DocumentType): null | string {
+  return (LEGACY_TYPES as Partial<Record<DocumentType, string>>)[type] ?? null;
+}
+
+/**
+ * Why `type` cannot be edited: the store-wide reason first, then the legacy
+ * one.
+ */
+export function readOnlyReasonFor(
+  store: Pick<AdminStore, 'readOnlyReason'>,
+  type: DocumentType,
+): null | string {
+  return store.readOnlyReason ?? legacyReason(type);
+}
+
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
 
 export function createAdminService(
@@ -244,7 +268,7 @@ export function createAdminService(
       values: unknown,
       rev?: string,
     ): Promise<SaveOutcome> {
-      if (readonly) return { ok: false, kind: 'readonly' };
+      if (readonly || legacyReason(type) !== null) return { ok: false, kind: 'readonly' };
 
       if (!isObject(values)) return invalid({}, ['Invalid form data']);
 
@@ -314,7 +338,7 @@ export function createAdminService(
     },
 
     async remove(type: DocumentType, id: string, rev?: string): Promise<DeleteOutcome> {
-      if (readonly) return { ok: false, kind: 'readonly' };
+      if (readonly || legacyReason(type) !== null) return { ok: false, kind: 'readonly' };
 
       if (singletons.includes(type)) return { ok: false, kind: 'singleton' };
 
@@ -352,7 +376,7 @@ export function createAdminService(
       value: boolean,
       rev?: string,
     ): Promise<FlagOutcome> {
-      if (readonly) return { ok: false, kind: 'readonly' };
+      if (readonly || legacyReason(type) !== null) return { ok: false, kind: 'readonly' };
 
       const existing = await store.get(type, id);
 
@@ -485,7 +509,7 @@ export function createAdminService(
      * written.
      */
     async reorder(type: DocumentType, ids: string[]): Promise<FlagOutcome> {
-      if (readonly) return { ok: false, kind: 'readonly' };
+      if (readonly || legacyReason(type) !== null) return { ok: false, kind: 'readonly' };
 
       const docs = new Map((await store.list(type)).map((doc) => [doc.id, doc]));
       let last = '';
