@@ -415,7 +415,6 @@ export const projectSchema = z
     year: z.number().int().min(1990).max(2100),
     kind: z.enum(projectKinds),
     status: z.enum(projectStatuses),
-    techIds: z.array(documentIdSchema).max(24).default([]),
     skillIds: z.array(documentIdSchema).max(SKILL_LINK_CAPS.project).default([]),
     cover: imageSchema.optional(),
     gallery: z.array(galleryItemSchema).max(12).default([]),
@@ -436,14 +435,6 @@ export const projectSchema = z
     body: localizedMarkdown(20_000).optional(),
   })
   .superRefine((project, ctx) => {
-    if (!isUnique(project.techIds)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['techIds'],
-        message: 'Duplicate technology',
-      });
-    }
-
     if (!isUnique(project.skillIds)) {
       ctx.addIssue({
         code: 'custom',
@@ -480,11 +471,6 @@ export const experienceSchema = z.object({
   companyUrl: httpsUrlSchema.optional(),
   location: localized(80).optional(),
   roles: z.array(experienceRoleSchema).min(1).max(10),
-  techIds: z
-    .array(documentIdSchema)
-    .max(32)
-    .default([])
-    .refine(isUnique, { message: 'Duplicate technology' }),
   skillIds: z
     .array(documentIdSchema)
     .max(SKILL_LINK_CAPS.experience)

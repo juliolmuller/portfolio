@@ -48,27 +48,33 @@ describe('fixture dataset', () => {
     expect(() => skillRef('Nope')).toThrow('Nope');
   });
 
-  it('gives every project skill references that mirror its technologies', () => {
+  it('resolves every project and experience skill reference', () => {
     const skillIds = new Set(dataset.skill.map((skill) => skill.id));
 
     for (const project of dataset.project) {
-      const projectSkills = project.skillIds ?? [];
-
-      expect(projectSkills).toEqual((project.techIds ?? []).map(skillIdFor));
-      expect(projectSkills.every((id) => skillIds.has(id))).toBe(true);
+      expect((project.skillIds ?? []).every((id) => skillIds.has(id))).toBe(true);
     }
-  });
-
-  it('gives every experience skill references that mirror its technologies', () => {
-    const skillIds = new Set(dataset.skill.map((skill) => skill.id));
 
     for (const job of dataset.experience) {
       const jobSkills = job.skillIds ?? [];
 
       expect(jobSkills.length).toBeGreaterThan(0);
-      expect(jobSkills).toEqual((job.techIds ?? []).map(skillIdFor));
       expect(jobSkills.every((id) => skillIds.has(id))).toBe(true);
     }
+  });
+
+  it('carries no technology references on projects or experience', () => {
+    for (const doc of [...dataset.project, ...dataset.experience]) {
+      expect('techIds' in doc).toBe(false);
+    }
+  });
+
+  it('links the orbit dashboard to its skills by name', () => {
+    const orbit = dataset.project.find((project) => project.slug === 'orbit-dashboard');
+
+    expect(orbit?.skillIds).toEqual(
+      ['TypeScript', 'React', 'Next.js', 'PostgreSQL', 'Redis'].map(skillRef),
+    );
   });
 
   it('resolves practiceSkillRef to the practice copy and rejects unknown labels', () => {

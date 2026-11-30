@@ -46,10 +46,6 @@ const image = (name: string, extraFields: Field[] = []): Field =>
     fields: [localeString('alt', 'Alternative text'), ...extraFields],
   });
 
-const technologyRefs = field('technologies', 'array', {
-  of: [{ type: 'reference', to: [{ type: 'technology' }] }],
-});
-
 const skillRefs = field('skills', 'array', {
   of: [{ type: 'reference', to: [{ type: 'skill' }] }],
 });
@@ -228,7 +224,6 @@ const documents: SchemaType[] = [
       field('status', 'string', {
         options: list(['live', 'in-progress', 'archived', 'private']),
       }),
-      technologyRefs,
       skillRefs,
       image('cover'),
       field('gallery', 'array', {
@@ -264,7 +259,6 @@ const documents: SchemaType[] = [
       field('companyUrl', 'url'),
       localeString('location'),
       field('roles', 'array', { of: [{ type: 'experienceRole' }] }),
-      technologyRefs,
       skillRefs,
       field('collapsedByDefault', 'boolean', { initialValue: false }),
       ...common,

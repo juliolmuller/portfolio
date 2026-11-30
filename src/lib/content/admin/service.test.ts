@@ -56,42 +56,18 @@ describe('save', () => {
     expect(after['skillIds']).toEqual(doc['skillIds']);
   });
 
-  it('keeps experience tech ids when skill ids change', async () => {
+  it.each(['experience', 'project'] as const)('saves changed skill ids on %s', async (type) => {
     const { store, service } = setup();
     const docs = await Promise.all(
-      (await store.list('experience')).map(
-        async (item) => (await store.get('experience', item.id))!,
-      ),
+      (await store.list(type)).map(async (item) => (await store.get(type, item.id))!),
     );
-    const doc = docs.find(
-      (entry) => ((entry['techIds'] as string[] | undefined) ?? []).length > 0,
-    )!;
+    const doc = docs.find((entry) => ((entry['skillIds'] as string[]) ?? []).length > 2)!;
     const skillIds = (doc['skillIds'] as string[]).slice(0, 2);
-    const result = await service.save('experience', doc.id, { ...doc, skillIds }, doc.rev);
-    const after = (await store.get('experience', doc.id))!;
+    const result = await service.save(type, doc.id, { ...doc, skillIds }, doc.rev);
+    const after = (await store.get(type, doc.id))!;
 
     expect(result.ok).toBe(true);
-    expect((doc['techIds'] as string[]).length).toBeGreaterThan(0);
     expect(skillIds).not.toEqual(doc['skillIds']);
-    expect(after['techIds']).toEqual(doc['techIds']);
-    expect(after['skillIds']).toEqual(skillIds);
-  });
-
-  it('keeps project tech ids when skill ids change', async () => {
-    const { store, service } = setup();
-    const docs = await Promise.all(
-      (await store.list('project')).map(async (item) => (await store.get('project', item.id))!),
-    );
-    const doc = docs.find(
-      (entry) => ((entry['techIds'] as string[] | undefined) ?? []).length > 0,
-    )!;
-    const skillIds = (doc['skillIds'] as string[]).slice(0, 2);
-    const result = await service.save('project', doc.id, { ...doc, skillIds }, doc.rev);
-    const after = (await store.get('project', doc.id))!;
-
-    expect(result.ok).toBe(true);
-    expect((doc['techIds'] as string[]).length).toBeGreaterThan(0);
-    expect(after['techIds']).toEqual(doc['techIds']);
     expect(after['skillIds']).toEqual(skillIds);
   });
 
@@ -345,17 +321,13 @@ describe('save', () => {
     expect(restored['previousSlugs']).toEqual(expect.not.arrayContaining([oldSlug]));
   });
 
-  it('rejects unknown technologies and raw HTML', async () => {
+  it('rejects raw HTML', async () => {
     const { store, service } = setup();
     const project = await firstProject(store);
     const bad = await service.save(
       'project',
       project.id,
-      {
-        ...project,
-        techIds: ['technology.nope'],
-        body: { en: '<script>x</script>', pt: 'ok' },
-      },
+      { ...project, body: { en: '<script>x</script>', pt: 'ok' } },
       project.rev,
     );
 
@@ -363,18 +335,20 @@ describe('save', () => {
       ok: false,
       fieldErrors: { 'body.en': 'Raw HTML is not allowed' },
     });
+  });
 
-    const unknown = await service.save(
+  it('ignores a stray techIds field instead of storing or rejecting it', async () => {
+    const { store, service } = setup();
+    const project = await firstProject(store);
+    const result = await service.save(
       'project',
       project.id,
       { ...project, techIds: ['technology.nope'] },
       project.rev,
     );
 
-    expect(unknown).toMatchObject({
-      ok: false,
-      fieldErrors: { 'techIds.0': 'Unknown technology' },
-    });
+    expect(result.ok).toBe(true);
+    expect('techIds' in (await store.get('project', project.id))!).toBe(false);
   });
 
   it('rejects project skills that do not exist', async () => {
@@ -596,10 +570,9 @@ describe('legacy types', () => {
     expect(audits).toEqual([]);
   });
 
-  it('answers readonly, not in-use, for a technology a project uses', async () => {
+  it('answers readonly for a technology', async () => {
     const { store, service } = setup();
-    const project = await firstProject(store);
-    const techId = (project['techIds'] as string[])[0]!;
+    const techId = (await store.list('technology'))[0]!.id;
 
     expect(await service.remove('technology', techId)).toEqual({ ok: false, kind: 'readonly' });
     expect(await store.get('technology', techId)).not.toBeNull();

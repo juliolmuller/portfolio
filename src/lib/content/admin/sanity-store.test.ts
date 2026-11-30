@@ -117,6 +117,37 @@ describe('sanity admin store writes', () => {
     ).not.toContain('skills');
   });
 
+  it.each(['project', 'experience'] as const)(
+    'unsets stored technology links when a %s is saved',
+    async (type) => {
+      // Fixture images are local files; only Sanity CDN assets can be referenced.
+      const doc = {
+        ...createFixtureDataset()[type][0],
+        ...(type === 'project' ? { cover: undefined, gallery: [] } : {}),
+      } as unknown as DocumentOf<'experience' | 'project'>;
+      const { client, calls } = fakeClient({
+        current: {
+          _id: doc.id,
+          _rev: 'r1',
+          technologies: [{ _key: 'k', _ref: 'technology.x', _type: 'reference' }],
+          skills: [],
+        },
+      });
+      const store = createSanityAdminStore(client, { dataset: 'development' });
+      const result = await store.write(type, doc, { isNew: false, expectedRev: 'r1' });
+      const setKeys = calls
+        .filter((call) => call[0] === 'set')
+        .flatMap((call) => call[1] as string[]);
+      const unsetKeys = calls
+        .filter((call) => call[0] === 'unset')
+        .flatMap((call) => call[1] as string[]);
+
+      expect(result).toEqual({ ok: true, rev: 'r2' });
+      expect(unsetKeys).toContain('technologies');
+      expect(setKeys).not.toContain('technologies');
+    },
+  );
+
   it('writes education skill ids as references and keeps the field set', async () => {
     const degree = createFixtureDataset().education[0] as unknown as DocumentOf<'education'>;
     const { client, calls } = fakeClient({

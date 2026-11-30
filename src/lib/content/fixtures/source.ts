@@ -8,18 +8,6 @@ interface Visible {
 
 const isVisible = (document: Visible): boolean => document.visible !== false;
 
-/**
- * The public read model carries skill refs only; stored technology links stay
- * in the dataset for the admin (#87).
- */
-function withoutTechIds<T extends { techIds?: string[] | undefined }>(
-  document: T,
-): Omit<T, 'techIds'> {
-  const { techIds, ...rest } = document;
-
-  return rest;
-}
-
 function skillRefs(dataset: FixtureDataset): Array<{ id: string; visible: boolean }> {
   return dataset.skill.map((skill) => ({
     id: skill.id,
@@ -58,7 +46,7 @@ function withoutLongForm(project: DocumentInput<'project'>): {
   visible?: boolean | undefined;
   year: number;
 } {
-  const { body, gallery, techIds, ...summary } = project;
+  const { body, gallery, ...summary } = project;
 
   return summary;
 }
@@ -86,18 +74,16 @@ export function createFixtureSource(
       }),
     projectsBySlug: (slug) =>
       read({
-        projects: dataset.project
-          .filter(
-            (project) =>
-              isVisible(project)
-              && (project.slug === slug || (project.previousSlugs ?? []).includes(slug)),
-          )
-          .map(withoutTechIds),
+        projects: dataset.project.filter(
+          (project) =>
+            isVisible(project)
+            && (project.slug === slug || (project.previousSlugs ?? []).includes(slug)),
+        ),
         skills: skillRefs(dataset),
       }),
     experience: () =>
       read({
-        entries: dataset.experience.filter(isVisible).map(withoutTechIds),
+        entries: dataset.experience.filter(isVisible),
         skills: skillRefs(dataset),
       }),
     education: () =>
