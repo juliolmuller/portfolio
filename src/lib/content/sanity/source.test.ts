@@ -74,14 +74,9 @@ describe('sanity adapter', () => {
     await repository.getEducation('en');
     await repository.getSkills('en');
     expect(seen).toEqual([
-      [contentTags.projects, contentTags.technologies, contentTags.skills],
-      [
-        contentTags.projects,
-        'content:project:orbit-dashboard',
-        contentTags.technologies,
-        contentTags.skills,
-      ],
-      [contentTags.experience, contentTags.technologies, contentTags.skills],
+      [contentTags.projects, contentTags.skills],
+      [contentTags.projects, 'content:project:orbit-dashboard', contentTags.skills],
+      [contentTags.experience, contentTags.skills],
       [contentTags.education, contentTags.skills],
       [contentTags.skills],
     ]);

@@ -148,10 +148,6 @@ export interface Project {
   status: ProjectStatus;
   summary: string;
   tagline: string;
-  /**
-   * Visible technologies only.
-   */
-  techIds: string[];
   title: string;
   updatedAt: string;
   visible: true;
@@ -195,7 +191,6 @@ export interface Experience {
    * Derived from `company`; unique across visible entries.
    */
   slug: string;
-  techIds: string[];
 }
 
 export interface Education {

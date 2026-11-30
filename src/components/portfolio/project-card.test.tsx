@@ -56,7 +56,6 @@ const base: ProjectSummary = {
   year: 2026,
   kind: 'web',
   status: 'live',
-  techIds: [],
   skillIds: [],
   links: {},
   title: 'Test App',

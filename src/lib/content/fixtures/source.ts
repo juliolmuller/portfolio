@@ -8,11 +8,16 @@ interface Visible {
 
 const isVisible = (document: Visible): boolean => document.visible !== false;
 
-function technologyRefs(dataset: FixtureDataset): Array<{ id: string; visible: boolean }> {
-  return dataset.technology.map((tech) => ({
-    id: tech.id,
-    visible: tech.visible ?? true,
-  }));
+/**
+ * The public read model carries skill refs only; stored technology links stay
+ * in the dataset for the admin (#87).
+ */
+function withoutTechIds<T extends { techIds?: string[] | undefined }>(
+  document: T,
+): Omit<T, 'techIds'> {
+  const { techIds, ...rest } = document;
+
+  return rest;
 }
 
 function skillRefs(dataset: FixtureDataset): Array<{ id: string; visible: boolean }> {
@@ -48,13 +53,12 @@ function withoutLongForm(project: DocumentInput<'project'>): {
   status: 'archived' | 'in-progress' | 'live' | 'private';
   summary: { en: string; pt: string };
   tagline: { en: string; pt: string };
-  techIds?: string[] | undefined;
   title: { en: string; pt: string };
   updatedAt: string;
   visible?: boolean | undefined;
   year: number;
 } {
-  const { body, gallery, ...summary } = project;
+  const { body, gallery, techIds, ...summary } = project;
 
   return summary;
 }
@@ -78,23 +82,22 @@ export function createFixtureSource(
     projects: () =>
       read({
         projects: dataset.project.filter(isVisible).map(withoutLongForm),
-        technologies: technologyRefs(dataset),
         skills: skillRefs(dataset),
       }),
     projectsBySlug: (slug) =>
       read({
-        projects: dataset.project.filter(
-          (project) =>
-            isVisible(project)
-            && (project.slug === slug || (project.previousSlugs ?? []).includes(slug)),
-        ),
-        technologies: technologyRefs(dataset),
+        projects: dataset.project
+          .filter(
+            (project) =>
+              isVisible(project)
+              && (project.slug === slug || (project.previousSlugs ?? []).includes(slug)),
+          )
+          .map(withoutTechIds),
         skills: skillRefs(dataset),
       }),
     experience: () =>
       read({
-        entries: dataset.experience.filter(isVisible),
-        technologies: technologyRefs(dataset),
+        entries: dataset.experience.filter(isVisible).map(withoutTechIds),
         skills: skillRefs(dataset),
       }),
     education: () =>

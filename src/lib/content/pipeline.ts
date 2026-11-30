@@ -153,20 +153,11 @@ export interface ContentRef {
   visible: boolean;
 }
 
-export type TechnologyRef = ContentRef;
-
 export type RefFilter = (ownerId: string, ids: readonly string[]) => string[];
 
 interface RefFilterOptions {
-  event: 'unknown-skill' | 'unknown-technology';
-  key: 'skillId' | 'techId';
-}
-
-export function createTechFilter(
-  refs: null | readonly unknown[] | undefined,
-  logger: ContentLogger = contentLogger,
-): RefFilter {
-  return createRefFilter(refs, { event: 'unknown-technology', key: 'techId' }, logger);
+  event: 'unknown-skill';
+  key: 'skillId';
 }
 
 export function createSkillFilter(

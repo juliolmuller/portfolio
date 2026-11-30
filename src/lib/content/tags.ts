@@ -24,9 +24,9 @@ export type ContentTag = `content:${string}`;
 
 /**
  * Tags to revalidate when a document type changes (webhook and admin). Reads
- * that filter technology references also carry the technologies tag. The switch
- * is exhaustive on purpose: registering a document type without deciding its
- * tags does not compile.
+ * that filter skill references also carry the skills tag. The switch is
+ * exhaustive on purpose: registering a document type without deciding its tags
+ * does not compile.
  */
 export function tagsForDocument(type: DocumentType, slugs: string[] = []): string[] {
   switch (type) {

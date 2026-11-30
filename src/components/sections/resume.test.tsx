@@ -120,16 +120,6 @@ describe('Resume experience skills (#76)', () => {
     expect(html).not.toContain('sr-only">skills');
     expect(chips(html)).toEqual([]);
   });
-
-  it('ignores techIds', async () => {
-    const html = await render(
-      { ...entry('x', undefined, false), techIds: ['t'], skillIds: ['a'] },
-      [skill('a', 'Alpha'), skill('t', 'Tech')],
-    );
-
-    expect(html).not.toContain('Tech');
-    expect(chips(html)).toEqual(['Alpha']);
-  });
 });
 
 function degree(id: string, skillIds: string[]): Education {

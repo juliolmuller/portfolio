@@ -6,7 +6,7 @@ import { createFixtureDataset } from '../fixtures/dataset';
 import { L, meta } from '../fixtures/helpers';
 import { parseDocument } from '../pipeline';
 import { documentSchemas, type SkillInput } from '../schema';
-import { adminGetQuery, adminListQuery } from './queries';
+import { adminGetQuery, adminListQuery, EXPERIENCE_QUERY, PROJECTS_QUERY } from './queries';
 
 const full: SkillInput = {
   ...meta('skill', 'clean-architecture'),
@@ -43,6 +43,37 @@ describe('admin experience projection', () => {
     expect(job.skillIds?.length).toBeGreaterThan(0);
     expect(row).toMatchObject({ skillIds: job.skillIds });
     expect(parseDocument('experience', row)).toEqual(documentSchemas.experience.parse(job));
+  });
+});
+
+describe('public reads', () => {
+  it('carry no technology refs', async () => {
+    const projects = (await fetchGroq(PROJECTS_QUERY, {}, [])) as Record<string, unknown>;
+    const experience = (await fetchGroq(EXPERIENCE_QUERY, {}, [])) as Record<string, unknown>;
+
+    expect(projects).not.toHaveProperty('technologies');
+    expect(experience).not.toHaveProperty('technologies');
+
+    for (const row of [...(projects.projects as object[]), ...(experience.entries as object[])]) {
+      expect(row).not.toHaveProperty('techIds');
+    }
+  });
+
+  it('keep the stored technology links in the admin projections', async () => {
+    const project = createFixtureDataset().project[0];
+
+    if (!project) throw new Error('Expected a fixture project');
+
+    expect(project.techIds?.length).toBeGreaterThan(0);
+
+    for (const query of [adminGetQuery('project'), adminListQuery('project')]) {
+      const rows = await fetchGroq(query, { id: project.id }, []);
+      const row = Array.isArray(rows)
+        ? rows.find((r) => r._id === project.id || r.id === project.id)
+        : rows;
+
+      expect(row).toMatchObject({ techIds: project.techIds });
+    }
   });
 });
 

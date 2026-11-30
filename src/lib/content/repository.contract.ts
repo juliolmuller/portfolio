@@ -121,12 +121,7 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       expect(projects.every((project) => !('body' in project))).toBe(true);
       expect(projects.find((p) => p.slug === 'invoice-bot')?.cover).toBe(undefined);
 
-      const technologyIds = new Set(
-        (await repository.getTechnologies('en')).map((tech) => tech.id),
-      );
-      for (const project of projects) {
-        expect(project.techIds.every((id) => technologyIds.has(id))).toBe(true);
-      }
+      expect(projects.every((project) => !('techIds' in project))).toBe(true);
 
       const skillIds = new Set((await repository.getSkills('en')).map((skill) => skill.id));
       for (const project of projects) {
@@ -145,8 +140,12 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
 
         expect(lookup.project.gallery).toHaveLength(3);
         expect(lookup.project.gallery[0]?.caption).toBeTruthy();
-        expect(lookup.project.techIds).toHaveLength(5);
-        expect(lookup.project.skillIds).toEqual(lookup.project.techIds.map(skillIdFor));
+        expect('techIds' in lookup.project).toBe(false);
+        expect(lookup.project.skillIds).toEqual(
+          createFixtureDataset()
+            .project.find((project) => project.slug === 'orbit-dashboard')
+            ?.techIds?.map(skillIdFor),
+        );
         expect(wordCount(lookup.project.body ?? '')).toBeGreaterThanOrEqual(400);
       }
     });
@@ -187,7 +186,12 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       expect(entries[0]?.roles[0]?.end).toBeUndefined();
       expect(entries[2]?.collapsedByDefault).toBe(true);
       expect(entries[0]?.roles[0]?.title).toBe('Engenheiro Full Stack Sênior');
-      expect(entries[0]?.skillIds).toEqual(entries[0]?.techIds.map(skillIdFor));
+      expect(entries.every((entry) => !('techIds' in entry))).toBe(true);
+      expect(entries[0]?.skillIds).toEqual(
+        createFixtureDataset()
+          .experience.find((entry) => entry.id === entries[0]?.id)
+          ?.techIds?.map(skillIdFor),
+      );
     });
 
     it('lists education entries', async () => {
@@ -368,7 +372,7 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       expect(practices[4]?.label).toBe('Microsserviços');
     });
 
-    it('drops references to hidden technologies', async () => {
+    it('does not let a hidden technology change public reads', async () => {
       const { repository } = setup((dataset) => {
         const react = dataset.technology.find((tech) => tech.id === techId('React'));
 
@@ -380,8 +384,7 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
 
       const [orbit] = await repository.getProjects('en');
 
-      expect(orbit?.techIds).not.toContain(techId('React'));
-      expect(orbit?.techIds).toHaveLength(4);
+      expect(orbit?.skillIds).toHaveLength(5);
     });
 
     it('drops references to hidden skills', async () => {
@@ -399,7 +402,6 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
 
       expect(orbit?.skillIds).not.toContain(react);
       expect(orbit?.skillIds).toHaveLength(4);
-      expect(orbit?.techIds).toHaveLength(5);
       expect(lookup.status === 'found' && lookup.project.skillIds).not.toContain(react);
       expect(lookup.status === 'found' && lookup.project.skillIds).toHaveLength(4);
       expect(lumen?.skillIds).not.toContain(react);

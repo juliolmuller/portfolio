@@ -2,7 +2,6 @@ import { createRecordingLogger } from '../../../tests/support/content-logger';
 import {
   createRefFilter,
   createSkillFilter,
-  createTechFilter,
   fillMissingTranslations,
   stripNulls,
 } from './pipeline';
@@ -46,22 +45,6 @@ describe('content pipeline', () => {
       other: { en: 'not localized', extra: true },
     });
     expect(paths).toEqual(['title', 'list[1]']);
-  });
-
-  it('keeps visible technology references and reports unknown ones', () => {
-    const logger = createRecordingLogger();
-    const filter = createTechFilter(
-      [{ id: 'a', visible: true }, { id: 'b', visible: false }, { id: 'c' }],
-      logger,
-    );
-
-    expect(filter('project.x', ['a', 'b', 'c', 'zzz'])).toEqual(['a', 'c']);
-    expect(logger.warnings).toEqual([
-      {
-        event: 'unknown-technology',
-        details: { id: 'project.x', techId: 'zzz' },
-      },
-    ]);
   });
 
   it('keeps visible references in stored order and ignores malformed refs', () => {
