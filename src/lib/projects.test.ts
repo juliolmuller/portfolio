@@ -98,19 +98,13 @@ describe('relatedProjects ranking', () => {
     id: string,
     order: number,
     skillIds: string[],
-    techIds: string[] = [],
-  ): { id: string; order: number; skillIds: string[]; techIds: string[] } => ({
-    id,
-    order,
-    skillIds,
-    techIds,
-  });
+  ): { id: string; order: number; skillIds: string[] } => ({ id, order, skillIds });
 
-  it('follows skillIds, not techIds, with order as tie-break', () => {
-    const current = item('a', 0, ['s1', 's2'], ['t1']);
+  it('follows shared skillIds, with order as tie-break', () => {
+    const current = item('a', 0, ['s1', 's2']);
     const all = [
       current,
-      item('b', 1, ['s9'], ['t1']),
+      item('b', 1, ['s9']),
       item('c', 3, ['s1']),
       item('d', 2, ['s1']),
       item('e', 4, ['s1', 's2']),

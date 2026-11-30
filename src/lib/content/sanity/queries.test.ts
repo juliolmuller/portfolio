@@ -59,22 +59,26 @@ describe('public reads', () => {
     }
   });
 
-  it('keep the stored technology links in the admin projections', async () => {
-    const project = createFixtureDataset().project[0];
+  it.each(['project', 'experience'] as const)(
+    'keep the stored technology links in the %s admin projections',
+    async (type) => {
+      const dataset = createFixtureDataset();
+      const doc = dataset[type][0];
 
-    if (!project) throw new Error('Expected a fixture project');
+      if (!doc) throw new Error(`Expected a fixture ${type}`);
 
-    expect(project.techIds?.length).toBeGreaterThan(0);
+      expect(doc.techIds?.length).toBeGreaterThan(0);
 
-    for (const query of [adminGetQuery('project'), adminListQuery('project')]) {
-      const rows = await fetchGroq(query, { id: project.id }, []);
-      const row = Array.isArray(rows)
-        ? rows.find((r) => r._id === project.id || r.id === project.id)
-        : rows;
+      for (const query of [adminGetQuery(type), adminListQuery(type)]) {
+        const rows = await fetchGroq(query, { id: doc.id }, []);
+        const row = Array.isArray(rows)
+          ? rows.find((r) => r._id === doc.id || r.id === doc.id)
+          : rows;
 
-      expect(row).toMatchObject({ techIds: project.techIds });
-    }
-  });
+        expect(row).toMatchObject({ techIds: doc.techIds });
+      }
+    },
+  );
 });
 
 describe('admin education projection', () => {

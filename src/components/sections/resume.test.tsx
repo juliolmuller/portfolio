@@ -35,7 +35,6 @@ function entry(id: string, end: string | undefined, collapsedByDefault: boolean)
     id,
     company: id,
     roles: [{ title: `Role ${id}`, start: '2020-01', end, summary: 'Short summary.', bullets: [] }],
-    techIds: [],
     skillIds: [],
     collapsedByDefault,
     order: 0,
