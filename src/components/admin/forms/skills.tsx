@@ -2,6 +2,7 @@
 
 import { skillCategories } from '@/lib/content/taxonomy';
 
+import { type FormOptions } from '../area-config';
 import { categoryOptions } from '../category-labels';
 import {
   CheckboxGroup,
@@ -34,7 +35,7 @@ function hasIcon(form: FormApi): boolean {
   }
 }
 
-export function SkillForm(): React.JSX.Element {
+export function SkillForm({ ownerOptions }: FormOptions): React.JSX.Element {
   const form = useForm();
   const iconSet = hasIcon(form);
 
@@ -78,6 +79,20 @@ export function SkillForm(): React.JSX.Element {
           placeholder="#8b7cff"
           maxLength={7}
         />
+      </Section>
+      <Section title="Used in">
+        <CheckboxGroup
+          path="usage.project"
+          label="Projects"
+          hint="The same links are edited in each project, job and education entry form; saving here updates those items."
+          options={ownerOptions.project}
+        />
+        <CheckboxGroup
+          path="usage.experience"
+          label="Experience"
+          options={ownerOptions.experience}
+        />
+        <CheckboxGroup path="usage.education" label="Education" options={ownerOptions.education} />
       </Section>
     </>
   );
