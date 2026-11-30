@@ -2,7 +2,7 @@ import 'server-only';
 
 import { resolveLinkIcon, resolveTechIcon } from './icons/resolve';
 import { contentLogger, type ContentLogger } from './log';
-import { createSkillFilter, createTechFilter, parseCollection, parseDocument } from './pipeline';
+import { createSkillFilter, parseCollection, parseDocument } from './pipeline';
 import { type ContentRepository } from './repository';
 import {
   type ContentLocale,
@@ -27,7 +27,7 @@ export interface ContentSource {
   practices(): Promise<unknown[]>;
   profile(): Promise<unknown>;
   /**
-   * Visible projects without `body` and `gallery`, plus technology refs.
+   * Visible projects without `body` and `gallery`, plus skill refs.
    */
   projects(): Promise<ProjectsRead>;
   /**
@@ -51,7 +51,6 @@ export interface EducationRead {
 export interface ExperienceRead {
   entries: unknown[];
   skills: unknown[];
-  technologies: unknown[];
 }
 
 export interface ProjectsRead {
@@ -60,10 +59,6 @@ export interface ProjectsRead {
    * `{ id, visible }` for every skill.
    */
   skills: unknown[];
-  /**
-   * `{ id, visible }` for every technology.
-   */
-  technologies: unknown[];
 }
 
 function pick(field: LocalizedText, locale: ContentLocale): string;
@@ -108,7 +103,7 @@ function uniqueBySlug(projects: ProjectDocument[], logger: ContentLogger): Proje
 
 function toSummary(
   project: ProjectDocument,
-  ids: { skillIds: string[]; techIds: string[] },
+  ids: { skillIds: string[] },
   locale: ContentLocale,
 ): ProjectSummary {
   return defined({
@@ -121,7 +116,6 @@ function toSummary(
     year: project.year,
     kind: project.kind,
     status: project.status,
-    techIds: ids.techIds,
     skillIds: ids.skillIds,
     cover: image(project.cover, locale),
     links: defined({ ...project.links }),
@@ -139,7 +133,7 @@ function toSummary(
 
 function toProject(
   project: ProjectDocument,
-  ids: { skillIds: string[]; techIds: string[] },
+  ids: { skillIds: string[] },
   locale: ContentLocale,
 ): Project {
   return defined({
@@ -160,15 +154,13 @@ export function createRepository(
 ): ContentRepository {
   async function readProjects(): Promise<{
     filterSkill: (ownerId: string, ids: readonly string[]) => string[];
-    filterTech: (ownerId: string, ids: readonly string[]) => string[];
     projects: ProjectDocument[];
   }> {
     const read = await source.projects();
-    const filterTech = createTechFilter(read.technologies, logger);
     const filterSkill = createSkillFilter(read.skills, logger);
     const projects = uniqueBySlug(parseCollection('project', read.projects, logger), logger);
 
-    return { projects, filterTech, filterSkill };
+    return { projects, filterSkill };
   }
 
   return {
@@ -334,13 +326,12 @@ export function createRepository(
     },
 
     async getProjects(locale): Promise<ProjectSummary[]> {
-      const { projects, filterTech, filterSkill } = await readProjects();
+      const { projects, filterSkill } = await readProjects();
 
       return projects.map((project) =>
         toSummary(
           project,
           {
-            techIds: filterTech(project.id, project.techIds),
             skillIds: filterSkill(project.id, project.skillIds),
           },
           locale,
@@ -350,7 +341,6 @@ export function createRepository(
 
     async getProject(locale, slug): Promise<ProjectLookup> {
       const read = await source.projectsBySlug(slug);
-      const filterTech = createTechFilter(read.technologies, logger);
       const filterSkill = createSkillFilter(read.skills, logger);
       const candidates = parseCollection('project', read.projects, logger);
       const current = candidates.find((project) => project.slug === slug);
@@ -361,7 +351,6 @@ export function createRepository(
           project: toProject(
             current,
             {
-              techIds: filterTech(current.id, current.techIds),
               skillIds: filterSkill(current.id, current.skillIds),
             },
             locale,
@@ -400,11 +389,9 @@ export function createRepository(
         }>;
         skillIds: string[];
         slug: string;
-        techIds: string[];
       }>
     > {
       const read = await source.experience();
-      const filterTech = createTechFilter(read.technologies, logger);
       const filterSkill = createSkillFilter(read.skills, logger);
       const entries = parseCollection('experience', read.entries, logger);
       const slugs = uniqueSlugs(entries.map((entry) => entry.company));
@@ -425,7 +412,6 @@ export function createRepository(
               bullets: role.bullets.map((bullet) => pick(bullet, locale)),
             }),
           ),
-          techIds: filterTech(entry.id, entry.techIds),
           skillIds: filterSkill(entry.id, entry.skillIds),
           collapsedByDefault: entry.collapsedByDefault,
           order: entry.order,

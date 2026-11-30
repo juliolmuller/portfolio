@@ -43,7 +43,6 @@ function asProjectsRead(value: unknown): ProjectsRead {
   return {
     projects: asArray(record.projects),
     skills: asArray(record.skills),
-    technologies: asArray(record.technologies),
   };
 }
 
@@ -53,7 +52,6 @@ function asExperienceRead(value: unknown): ExperienceRead {
   return {
     entries: asArray(record.entries),
     skills: asArray(record.skills),
-    technologies: asArray(record.technologies),
   };
 }
 
@@ -76,28 +74,19 @@ export function createSanitySource(fetchGroq: GroqFetch): ContentSource {
     recommendedProfiles: () => list(RECOMMENDED_QUERY, [contentTags.recommended]),
     projects: async () =>
       asProjectsRead(
-        await fetchGroq(PROJECTS_QUERY, {}, [
-          contentTags.projects,
-          contentTags.technologies,
-          contentTags.skills,
-        ]),
+        await fetchGroq(PROJECTS_QUERY, {}, [contentTags.projects, contentTags.skills]),
       ),
     projectsBySlug: async (slug) =>
       asProjectsRead(
         await fetchGroq(PROJECTS_BY_SLUG_QUERY, { slug }, [
           contentTags.projects,
           contentTags.project(slug),
-          contentTags.technologies,
           contentTags.skills,
         ]),
       ),
     experience: async () =>
       asExperienceRead(
-        await fetchGroq(EXPERIENCE_QUERY, {}, [
-          contentTags.experience,
-          contentTags.technologies,
-          contentTags.skills,
-        ]),
+        await fetchGroq(EXPERIENCE_QUERY, {}, [contentTags.experience, contentTags.skills]),
       ),
     education: async () =>
       asEducationRead(

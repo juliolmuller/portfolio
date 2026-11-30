@@ -12,8 +12,6 @@ const AVATAR = /* groq */ `"avatar": avatar{ "asset": asset->{ url, "width": met
 
 const VISIBLE = /* groq */ `visible != false`;
 
-const TECH_REFS = /* groq */ `*[_type == "technology"]{ "id": _id, visible }`;
-
 const SKILL_REFS = /* groq */ `*[_type == "skill"]{ "id": _id, visible }`;
 
 const PROFILE_FIELDS = /* groq */ `
@@ -44,11 +42,14 @@ const RECOMMENDED_FIELDS = /* groq */ `
 
 const PROJECT_SUMMARY = /* groq */ `
   ${META}, "slug": slug.current, previousSlugs, featured, visible, order,
-  year, kind, status, "techIds": technologies[]._ref,
+  year, kind, status,
   "skillIds": skills[]._ref,
   "cover": cover{ ${IMAGE} },
   links{ live, repo },
   title, tagline, summary, role, context, approach, highlights, outcome`;
+
+// The admin still reads and writes the stored technology links until #87.
+const ADMIN_TECH_IDS = /* groq */ `"techIds": technologies[]._ref`;
 
 const PROJECT_LONG_FORM = /* groq */ `
   "gallery": gallery[]{ ${IMAGE}, caption },
@@ -57,7 +58,6 @@ const PROJECT_LONG_FORM = /* groq */ `
 const EXPERIENCE_FIELDS = /* groq */ `
   ${META}, company, companyUrl, location,
   roles[]{ title, start, end, summary, bullets },
-  "techIds": technologies[]._ref,
   "skillIds": skills[]._ref,
   collapsedByDefault, order, visible`;
 
@@ -94,7 +94,6 @@ export const RECOMMENDED_QUERY = /* groq */ `*[_type == "recommendedProfile" && 
 
 export const PROJECTS_QUERY = /* groq */ `{
   "projects": *[_type == "project" && ${VISIBLE}] | order(order asc){ ${PROJECT_SUMMARY} },
-  "technologies": ${TECH_REFS},
   "skills": ${SKILL_REFS}
 }`;
 
@@ -103,14 +102,12 @@ export const PROJECTS_BY_SLUG_QUERY = /* groq */ `{
     ${PROJECT_SUMMARY},
     ${PROJECT_LONG_FORM}
   },
-  "technologies": ${TECH_REFS},
   "skills": ${SKILL_REFS}
 }`;
 
 export const EXPERIENCE_QUERY = /* groq */ `{
   "entries": *[_type == "experience" && ${VISIBLE}] | order(order asc){${EXPERIENCE_FIELDS}
   },
-  "technologies": ${TECH_REFS},
   "skills": ${SKILL_REFS}
 }`;
 
@@ -137,8 +134,8 @@ const ADMIN_FIELDS = {
   resume: RESUME_FIELDS,
   featuredLink: LINK_FIELDS,
   recommendedProfile: RECOMMENDED_FIELDS,
-  project: `${PROJECT_SUMMARY}, ${PROJECT_LONG_FORM}`,
-  experience: EXPERIENCE_FIELDS,
+  project: `${PROJECT_SUMMARY}, ${ADMIN_TECH_IDS}, ${PROJECT_LONG_FORM}`,
+  experience: `${EXPERIENCE_FIELDS}, ${ADMIN_TECH_IDS}`,
   education: EDUCATION_FIELDS,
   technology: TECHNOLOGY_FIELDS,
   practice: PRACTICE_FIELDS,
@@ -150,7 +147,7 @@ const ADMIN_FIELDS = {
  */
 const ADMIN_LIST_FIELDS: Record<keyof typeof ADMIN_FIELDS, string> = {
   ...ADMIN_FIELDS,
-  project: PROJECT_SUMMARY,
+  project: `${PROJECT_SUMMARY}, ${ADMIN_TECH_IDS}`,
 };
 
 export const adminListQuery = (type: keyof typeof ADMIN_FIELDS): string =>

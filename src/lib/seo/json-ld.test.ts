@@ -1,6 +1,7 @@
 import { type Graph, type Person } from 'schema-dts';
 
 import { createRepository } from '@/lib/content/create-repository';
+import { createFixtureDataset } from '@/lib/content/fixtures/dataset';
 import { createFixtureSource } from '@/lib/content/fixtures/source';
 
 import {
@@ -203,7 +204,10 @@ describe('projectNode', () => {
 
       if (found.status !== 'found') throw new Error('fixture project missing');
 
-      const legacy = found.project.techIds
+      const legacy = (
+        createFixtureDataset().project.find((project) => project.slug === summary.slug)?.techIds
+        ?? []
+      )
         .map((id) => names.get(id))
         .filter(Boolean)
         .join(', ');

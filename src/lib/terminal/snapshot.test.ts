@@ -122,10 +122,12 @@ describe.each(['en', 'pt'] as const)('snapshot (%s)', (locale) => {
       );
     }
 
-    const orbit = projects.find((project) => project.slug === 'orbit-dashboard');
+    const storedOrbit = createFixtureDataset().project.find(
+      (project) => project.slug === 'orbit-dashboard',
+    );
 
     expect(snapshot.projects.find((p) => p.slug === 'orbit-dashboard')?.technologies).toEqual(
-      orbit?.techIds.map((id) => technologyNames.get(id)),
+      storedOrbit?.techIds?.map((id) => technologyNames.get(id)),
     );
   });
 });
