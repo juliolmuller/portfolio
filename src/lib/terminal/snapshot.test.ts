@@ -104,9 +104,6 @@ describe.each(['en', 'pt'] as const)('snapshot (%s)', (locale) => {
     const repository = createRepository(createFixtureSource(), { warn: () => {} });
     const snapshot = await fixtureSnapshot(locale);
     const skillNames = new Map((await repository.getSkills(locale)).map((s) => [s.id, s.name]));
-    const technologyNames = new Map(
-      (await repository.getTechnologies(locale)).map((t) => [t.id, t.name]),
-    );
     const projects = await repository.getProjects(locale);
     const experience = await repository.getExperience(locale);
 
@@ -122,12 +119,12 @@ describe.each(['en', 'pt'] as const)('snapshot (%s)', (locale) => {
       );
     }
 
-    const storedOrbit = createFixtureDataset().project.find(
-      (project) => project.slug === 'orbit-dashboard',
-    );
-
-    expect(snapshot.projects.find((p) => p.slug === 'orbit-dashboard')?.technologies).toEqual(
-      storedOrbit?.techIds?.map((id) => technologyNames.get(id)),
-    );
+    expect(snapshot.projects.find((p) => p.slug === 'orbit-dashboard')?.technologies).toEqual([
+      'TypeScript',
+      'React',
+      'Next.js',
+      'PostgreSQL',
+      'Redis',
+    ]);
   });
 });

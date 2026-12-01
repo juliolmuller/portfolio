@@ -83,6 +83,14 @@ describe('sanity/studio.ts', () => {
     expect(errors).toEqual([]);
   });
 
+  it.each(['project', 'experience'] as const)(
+    'declares no technology references on %s (#87)',
+    (type) => {
+      expect(byName.get(type)?.fields.some((field) => field.name === 'technologies')).toBe(false);
+      expect(UNVALIDATED_FIELDS[type]).toEqual(['skills']);
+    },
+  );
+
   it('validates every field the zod contract knows', () => {
     const missing: string[] = [];
     for (const type of documentTypes) {
@@ -177,7 +185,6 @@ describe('sanity/studio.ts', () => {
     );
 
     expect(json).toContain('"name":"project"');
-    expect(fieldValidator('project', { name: 'technologies', type: 'array' })).toBeNull();
     expect(fieldValidator('project', { name: 'skills', type: 'array' })).toBeNull();
     expect(fieldValidator('experience', { name: 'skills', type: 'array' })).toBeNull();
     expect(fieldValidator('education', { name: 'skills', type: 'array' })).toBeNull();

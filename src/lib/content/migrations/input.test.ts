@@ -1,3 +1,4 @@
+import { withLegacyTechRefs } from '../../../../tests/support/legacy-tech-links';
 import {
   createMemoryGroqFetch,
   createSanityMemoryDataset,
@@ -10,7 +11,7 @@ import { planSkillCopy } from './plan';
 vi.mock('server-only', () => ({}));
 
 function preCopyDocuments(): SanityDocument[] {
-  return createSanityMemoryDataset(createFixtureDataset())
+  return withLegacyTechRefs(createSanityMemoryDataset(createFixtureDataset()))
     .filter((doc) => doc._type !== 'skill')
     .map((doc) => {
       const { skills: _skills, ...rest } = doc as { skills?: unknown } & SanityDocument;
@@ -35,7 +36,25 @@ describe('loadSkillCopyInput', () => {
     expect(input.projects).toHaveLength(7);
     expect(input.experience).toHaveLength(3);
     expect(input.projects.every((owner) => owner.skillIds.length === 0)).toBe(true);
+    expect(input.projects.some((owner) => owner.techIds.length > 0)).toBe(true);
+    expect(input.experience.some((owner) => owner.techIds.length > 0)).toBe(true);
     expect(planSkillCopy(input, '2026-11-17T12:00:00Z').create).toHaveLength(112);
+  });
+
+  it('loads an owner without a technologies field with no links', async () => {
+    const documents = preCopyDocuments().map((doc) => {
+      if (doc._type !== 'project') return doc;
+
+      const { technologies: _technologies, ...rest } = doc as {
+        technologies?: unknown;
+      } & SanityDocument;
+
+      return rest as SanityDocument;
+    });
+    const { input } = await loadSkillCopyInput(runnerFor(documents));
+
+    expect(input.projects).toHaveLength(7);
+    expect(input.projects.every((owner) => owner.techIds.length === 0)).toBe(true);
   });
 
   it('keeps an owner whose unrelated field is invalid', async () => {
