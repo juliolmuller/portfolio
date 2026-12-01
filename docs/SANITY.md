@@ -171,7 +171,7 @@ The admin (`/admin`) is the editor: it writes through `src/lib/content/admin/` w
 Edits made outside the admin (Studio, the Sanity Manage UI) reach the site through `POST /api/revalidate`, which maps the document type to `content:*` tags (`tagsForDocument`) and calls `revalidateTag(tag, { expire: 0 })` (D9). After deploying:
 
 1. In [sanity.io/manage](https://www.sanity.io/manage/project/njcnsmax) → API → Webhooks, add a webhook to `https://<your-domain>/api/revalidate`, method POST, dataset `production` (and one for `development` if previews matter; see [SETUP.md §6.7](./SETUP.md#67-staging-webhook-optional)).
-2. Filter: `_type in ["profile","contact","resume","featuredLink","recommendedProfile","project","experience","education","technology","practice","skill"]`. Projection: `{_type, "slug": slug.current}`. Trigger on create, update and delete; drafts off.
+2. Filter: `_type in ["profile","contact","resume","featuredLink","recommendedProfile","project","experience","education","technology","practice","skill"]`. Projection: `{_type, "slug": slug.current}`. Trigger on create, update and delete; drafts off. `technology` and `practice` stay in the filter until #92 but revalidate no tag, since no public read uses them (#91).
 3. Set a secret and put the same value in `SANITY_WEBHOOK_SECRET`. Anything unsigned, stale (over 10 minutes) or malformed gets a bare 404.
 
 ### Smoke run against a real dataset

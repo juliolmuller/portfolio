@@ -47,8 +47,6 @@ async function read(repository: ContentRepository): Promise<Array<[string, unkno
       ['getProject', repository.getProject(locale, 'orbit-dashboard')],
       ['getExperience', repository.getExperience(locale)],
       ['getEducation', repository.getEducation(locale)],
-      ['getTechnologies', repository.getTechnologies(locale)],
-      ['getPractices', repository.getPractices(locale)],
       ['getSkills', repository.getSkills(locale)],
     ];
     for (const [name, result] of reads) {

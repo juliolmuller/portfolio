@@ -24,7 +24,6 @@ export interface ContentSource {
   experience(): Promise<ExperienceRead>;
   featuredLinks(): Promise<unknown[]>;
   readonly name: 'fixtures' | 'sanity';
-  practices(): Promise<unknown[]>;
   profile(): Promise<unknown>;
   /**
    * Visible projects without `body` and `gallery`, plus skill refs.
@@ -37,7 +36,6 @@ export interface ContentSource {
   recommendedProfiles(): Promise<unknown[]>;
   resume(): Promise<unknown>;
   skills(): Promise<unknown[]>;
-  technologies(): Promise<unknown[]>;
 }
 
 export interface EducationRead {
@@ -451,27 +449,6 @@ export function createRepository(
       );
     },
 
-    async getTechnologies(): ReturnType<ContentRepository['getTechnologies']> {
-      const technologies = parseCollection('technology', await source.technologies(), logger);
-
-      return Promise.all(
-        technologies.map(async (tech) => {
-          const resolved = await resolveTechIcon(tech);
-
-          return defined({
-            id: tech.id,
-            name: tech.name,
-            category: tech.category,
-            icon: resolved.icon,
-            brandColor: tech.brandColor ?? resolved.defaultBrandColor,
-            url: tech.url,
-            priority: tech.priority,
-            order: tech.order,
-          });
-        }),
-      );
-    },
-
     async getSkills(locale): ReturnType<ContentRepository['getSkills']> {
       const skills = parseCollection('skill', await source.skills(), logger);
 
@@ -500,16 +477,6 @@ export function createRepository(
           });
         }),
       );
-    },
-
-    async getPractices(locale): Promise<Array<{ id: string; label: string; order: number }>> {
-      const practices = parseCollection('practice', await source.practices(), logger);
-
-      return practices.map((practice) => ({
-        id: practice.id,
-        label: pick(practice.label, locale),
-        order: practice.order,
-      }));
     },
   };
 }

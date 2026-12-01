@@ -137,22 +137,24 @@ function knowsAboutOf(person: Person): string[] {
 }
 
 describe('knowsAbout', () => {
-  // The parity checks here and in `projectNode` read Technologies and
-  // Practices; remove them with those areas (#85).
+  // The parity checks here and in `projectNode` take their expectations from
+  // the stored legacy fixtures (technologies and practices), not from reads.
   it.each(['en', 'pt'] as const)(
     'has the same names as the former technologies + practices list (%s)',
     async (locale) => {
-      const [profile, links, skills, technologies, practices] = await Promise.all([
+      const [profile, links, skills] = await Promise.all([
         repository.getProfile(locale),
         repository.getFeaturedLinks(locale),
         repository.getSkills(locale),
-        repository.getTechnologies(locale),
-        repository.getPractices(locale),
       ]);
 
       if (!profile) throw new Error('fixture profile missing');
 
-      const legacy = [...technologies.map((t) => t.name), ...practices.map((p) => p.label)];
+      const dataset = createFixtureDataset();
+      const legacy = [
+        ...dataset.technology.filter((t) => t.visible).map((t) => t.name),
+        ...dataset.practice.filter((p) => p.visible).map((p) => p.label[locale]),
+      ];
       const knowsAbout = knowsAboutOf(personNode({ locale, profile, links, skills }));
 
       // Same names; the order is the skills repository order. Ties in `order`
@@ -188,12 +190,11 @@ describe('knowsAbout', () => {
 
 describe('projectNode', () => {
   it.each(['en', 'pt'] as const)('keeps the former keywords (%s)', async (locale) => {
-    const [skills, technologies, projects] = await Promise.all([
+    const [skills, projects] = await Promise.all([
       repository.getSkills(locale),
-      repository.getTechnologies(locale),
       repository.getProjects(locale),
     ]);
-    const names = new Map(technologies.map((tech) => [tech.id, tech.name]));
+    const names = new Map(createFixtureDataset().technology.map((tech) => [tech.id, tech.name]));
 
     const withKeywords: string[] = [];
 

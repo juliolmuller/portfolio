@@ -46,8 +46,6 @@ describe('sanity adapter', () => {
           await repository.getProject(locale, 'orbit-dashboard'),
           await repository.getExperience(locale),
           await repository.getEducation(locale),
-          await repository.getTechnologies(locale),
-          await repository.getPractices(locale),
           await repository.getSkills(locale),
         );
       }

@@ -4,7 +4,6 @@ import {
   type Education,
   type Experience,
   type FeaturedLink,
-  type Practice,
   type Profile,
   type ProjectLookup,
   type ProjectRoute,
@@ -12,7 +11,6 @@ import {
   type RecommendedProfile,
   type Resume,
   type Skill,
-  type Technology,
 } from './types';
 
 /**
@@ -25,7 +23,6 @@ export interface ContentRepository {
   getEducation(locale: ContentLocale): Promise<Education[]>;
   getExperience(locale: ContentLocale): Promise<Experience[]>;
   getFeaturedLinks(locale: ContentLocale): Promise<FeaturedLink[]>;
-  getPractices(locale: ContentLocale): Promise<Practice[]>;
   getProfile(locale: ContentLocale): Promise<null | Profile>;
   /**
    * Resolves current slugs, answers `moved` for previous slugs.
@@ -36,6 +33,5 @@ export interface ContentRepository {
   getRecommendedProfiles(locale: ContentLocale): Promise<RecommendedProfile[]>;
   getResume(): Promise<null | Resume>;
   getSkills(locale: ContentLocale): Promise<Skill[]>;
-  getTechnologies(locale: ContentLocale): Promise<Technology[]>;
   readonly source: 'fixtures' | 'sanity';
 }

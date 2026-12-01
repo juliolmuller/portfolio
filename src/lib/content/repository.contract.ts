@@ -8,7 +8,7 @@ import { fixtureId, techId } from './fixtures/ids';
 import { type ContentLogger } from './log';
 import { skillIdFor } from './migrations/skills';
 import { type ContentRepository } from './repository';
-import { contentLocales, skillCategories, techCategories } from './schema';
+import { contentLocales, skillCategories } from './schema';
 
 export type RepositoryFactory = (
   dataset: FixtureDataset,
@@ -211,55 +211,6 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       ]);
     });
 
-    it('resolves all seeded technologies with icons (D37)', async () => {
-      const { repository } = setup();
-      const technologies = await repository.getTechnologies('en');
-
-      expect(technologies).toHaveLength(96);
-
-      const byPriority = [1, 2, 3].map(
-        (priority) => technologies.filter((tech) => tech.priority === priority).length,
-      );
-
-      expect(byPriority).toEqual([21, 28, 47]);
-      expect(
-        Object.fromEntries(
-          techCategories.map((category) => [
-            category,
-            technologies.filter((tech) => tech.category === category).length,
-          ]),
-        ),
-      ).toEqual({
-        language: 15,
-        frontend: 17,
-        backend: 17,
-        data: 10,
-        cloud: 16,
-        integration: 15,
-        ai: 6,
-      });
-
-      const monograms = technologies
-        .filter((tech) => 'monogram' in tech.icon)
-        .map((tech) => tech.name)
-        .sort();
-
-      expect(monograms).toEqual([
-        'Excel / Power Query',
-        'GPT',
-        'Power BI',
-        'SharePoint',
-        'VS Code',
-      ]);
-      for (const tech of technologies) {
-        if ('paths' in tech.icon) {
-          expect(tech.icon.paths.length).toBeGreaterThan(0);
-        }
-
-        expect(tech.brandColor ?? '#000000').toMatch(/^#[0-9a-f]{6}$/i);
-      }
-    });
-
     it('lists visible skills with resolved icons and cloud flags', async () => {
       const { repository } = setup((dataset) => {
         dataset.skill = sampleSkills();
@@ -318,12 +269,24 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       });
     });
 
-    it('resolves every seeded skill copy (D93)', async () => {
+    it('resolves every seeded skill copy and the cloud set (D37, D93)', async () => {
       const { repository } = setup();
       const skills = await repository.getSkills('en');
+      const cloud = skills.filter((skill) => skill.inCloud);
 
       expect(skills).toHaveLength(112);
-      expect(skills.filter((skill) => skill.inCloud)).toHaveLength(96);
+      expect(cloud).toHaveLength(96);
+      expect(
+        [1, 2, 3].map((priority) => cloud.filter((skill) => skill.priority === priority).length),
+      ).toEqual([21, 28, 47]);
+
+      for (const skill of cloud) {
+        if (skill.icon && 'paths' in skill.icon) {
+          expect(skill.icon.paths.length).toBeGreaterThan(0);
+        }
+
+        expect(skill.brandColor ?? '#000000').toMatch(/^#[0-9a-f]{6}$/i);
+      }
 
       const counts = Object.fromEntries(
         skillCategories.map((category) => [
@@ -364,23 +327,16 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       expect(ptEngineering.map((skill) => skill.name)).toContain('Microsserviços');
     });
 
-    it('lists practices', async () => {
-      const { repository } = setup();
-      const practices = await repository.getPractices('pt');
-
-      expect(practices).toHaveLength(16);
-      expect(practices[4]?.label).toBe('Microsserviços');
-    });
-
-    it('does not let a hidden technology change public reads', async () => {
+    it('does not let a hidden legacy technology change public reads', async () => {
       const { repository } = setup((dataset) => {
         const react = dataset.technology.find((tech) => tech.id === techId('React'));
 
         if (react) react.visible = false;
       });
-      const technologies = await repository.getTechnologies('en');
+      const skills = await repository.getSkills('en');
 
-      expect(technologies.map((tech) => tech.name)).not.toContain('React');
+      expect(skills.map((skill) => skill.name)).toContain('React');
+      expect(skills.filter((skill) => skill.inCloud)).toHaveLength(96);
 
       const [orbit] = await repository.getProjects('en');
 
