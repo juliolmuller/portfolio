@@ -6,7 +6,7 @@
  *
  * With `--unset-legacy-refs` (#88) it removes the unused `technologies` field
  * from projects and experience instead, and refuses owners whose skills do not
- * mirror it.
+ * mirror it, unless `--accept-skills <owner id>` (repeatable) confirms them.
  *
  * Both modes are a dry run by default; `--apply` writes, `--check` exits 1
  * while work is left, and writing to `production` needs `--force`. Commands and
@@ -37,6 +37,7 @@ const { values: args } = parseArgs({
     'check': { type: 'boolean', default: false },
     'force': { type: 'boolean', default: false },
     'unset-legacy-refs': { type: 'boolean', default: false },
+    'accept-skills': { type: 'string', multiple: true, default: [] },
   },
 });
 
@@ -52,6 +53,10 @@ const token = args.apply
   : (env.SANITY_READ_TOKEN ?? env.SANITY_WRITE_TOKEN);
 
 if (args.apply && args.check) fail('--apply and --check cannot be combined.');
+
+if (args['accept-skills'].length > 0 && !args['unset-legacy-refs']) {
+  fail('--accept-skills only works with --unset-legacy-refs.');
+}
 
 if (!env.SANITY_PROJECT_ID) fail('SANITY_PROJECT_ID is not set.');
 
@@ -190,28 +195,44 @@ async function apply(plan: SkillCopyPlan): Promise<boolean> {
   return conflicts === 0;
 }
 
-async function loadUnsetPlan(): Promise<{ plan: LegacyRefsPlan; skipped: SkippedDocument[] }> {
+async function loadUnsetPlan(
+  accepted: string[] = [],
+): Promise<{ plan: LegacyRefsPlan; skipped: SkippedDocument[] }> {
   const { input, skipped } = await loadLegacyOwners((query) => client.fetch(query));
 
-  return { plan: planUnsetLegacyRefs(input), skipped };
+  return { plan: planUnsetLegacyRefs(input, accepted), skipped };
 }
 
-function reportUnset(plan: LegacyRefsPlan, skipped: SkippedDocument[]): void {
+async function reportUnset(plan: LegacyRefsPlan, skipped: SkippedDocument[]): Promise<void> {
+  const skills = await client.fetch<Array<{ id: string; name: null | string }>>(
+    '*[_type == "skill"]{ "id": _id, "name": name.en }',
+  );
+  const names = new Map(skills.map((skill) => [skill.id, skill.name]));
+
   section(
     `Unset technologies on ${plan.unset.length} owners`,
     plan.unset.map((item) => `${item.type} ${item.id}: ${item.links} links`),
   );
   section(
     'Refused (technologies without the matching skill link, left untouched)',
-    plan.refused.map((item) => `${item.type} ${item.id}: missing ${item.missing.join(', ')}`),
+    plan.refused.map(
+      (item) =>
+        `${item.type} ${item.id}: missing ${item.missing
+          .map((id) => names.get(id) ?? `${id} (no such skill)`)
+          .join(', ')}`,
+    ),
   );
   reportSkipped(skipped);
 }
 
 async function unsetMain(): Promise<void> {
-  const { plan, skipped } = await loadUnsetPlan();
+  const { plan, skipped } = await loadUnsetPlan(args['accept-skills']);
 
-  reportUnset(plan, skipped);
+  await reportUnset(plan, skipped);
+
+  if (plan.notRefused.length > 0) {
+    fail(`--accept-skills names owners that are not refused: ${plan.notRefused.join(', ')}.`);
+  }
 
   if (args.apply) {
     try {
@@ -231,7 +252,7 @@ async function unsetMain(): Promise<void> {
 
   if (!isUnsetComplete(after.plan) || after.skipped.length > 0) {
     fail(
-      `Left to do: ${after.plan.unset.length} to unset, ${after.plan.refused.length} refused, ${after.skipped.length} skipped. For a refused owner, run skills:migrate --apply to add the missing links, or save the owner in the admin if they were removed on purpose.`,
+      `Left to do: ${after.plan.unset.length} to unset, ${after.plan.refused.length} refused, ${after.skipped.length} skipped. See docs/SANITY.md for how to resolve a refused owner.`,
     );
   }
 
