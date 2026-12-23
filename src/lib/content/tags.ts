@@ -15,8 +15,6 @@ export const contentTags = {
   project: (slug: string) => `content:project:${slug}`,
   experience: 'content:experience',
   education: 'content:education',
-  technologies: 'content:technologies',
-  practices: 'content:practices',
   skills: 'content:skills',
 } as const;
 
@@ -38,8 +36,10 @@ export function tagsForDocument(type: DocumentType, slugs: string[] = []): strin
       return [contentTags.experience];
     case 'featuredLink':
       return [contentTags.links];
+    // Legacy types, registered until #92: no public read depends on them.
     case 'practice':
-      return [contentTags.practices];
+    case 'technology':
+      return [];
     case 'profile':
       return [contentTags.profile];
     case 'project':
@@ -50,7 +50,5 @@ export function tagsForDocument(type: DocumentType, slugs: string[] = []): strin
       return [contentTags.resume];
     case 'skill':
       return [contentTags.skills];
-    case 'technology':
-      return [contentTags.technologies];
   }
 }

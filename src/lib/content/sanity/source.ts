@@ -10,14 +10,12 @@ import {
   EDUCATION_QUERY,
   EXPERIENCE_QUERY,
   FEATURED_LINKS_QUERY,
-  PRACTICES_QUERY,
   PROFILE_QUERY,
   PROJECTS_BY_SLUG_QUERY,
   PROJECTS_QUERY,
   RECOMMENDED_QUERY,
   RESUME_QUERY,
   SKILLS_QUERY,
-  TECHNOLOGIES_QUERY,
 } from './queries';
 
 /**
@@ -92,8 +90,6 @@ export function createSanitySource(fetchGroq: GroqFetch): ContentSource {
       asEducationRead(
         await fetchGroq(EDUCATION_QUERY, {}, [contentTags.education, contentTags.skills]),
       ),
-    technologies: () => list(TECHNOLOGIES_QUERY, [contentTags.technologies]),
-    practices: () => list(PRACTICES_QUERY, [contentTags.practices]),
     skills: () => list(SKILLS_QUERY, [contentTags.skills]),
   };
 }
