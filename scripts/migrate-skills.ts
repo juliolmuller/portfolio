@@ -114,6 +114,15 @@ function section(title: string, lines: string[]): void {
   for (const line of lines) console.info(`  ${line}`);
 }
 
+/**
+ * Names can repeat, so the id is always printed.
+ */
+function skillLabel(id: string, names: ReadonlyMap<string, null | string>): string {
+  if (!names.has(id)) return `${id} (no such skill)`;
+
+  return `${names.get(id) ?? 'name unavailable'} (${id})`;
+}
+
 function reportSkipped(skipped: SkippedDocument[]): void {
   section(
     'Skipped documents (invalid fields)',
@@ -135,7 +144,7 @@ function report(plan: SkillCopyPlan, skipped: SkippedDocument[]): void {
     plan.link.map(
       (item) =>
         `${item.type} ${item.id}: +${item.added.length} (${item.added
-          .map((id) => names.get(id) ?? id)
+          .map((id) => (names.has(id) ? skillLabel(id, names) : id))
           .join(', ')})`,
     ),
   );
@@ -229,8 +238,6 @@ async function reportUnset(plan: LegacyRefsPlan, skipped: SkippedDocument[]): Pr
     '*[_type == "skill"]{ "id": _id, "name": name.en }',
   );
   const names = new Map(skills.map((skill) => [skill.id, skill.name]));
-  const describe = (id: string): string =>
-    names.get(id) ?? `${id} (${names.has(id) ? 'name unavailable' : 'no such skill'})`;
 
   section(
     `Unset technologies on ${plan.unset.length} owners`,
@@ -240,7 +247,7 @@ async function reportUnset(plan: LegacyRefsPlan, skipped: SkippedDocument[]): Pr
     'Refused (technologies without the matching skill link, left untouched)',
     plan.refused.map(
       (item) =>
-        `${item.type} ${item.id}: missing ${item.missing.map(describe).join(', ')}\n`
+        `${item.type} ${item.id}: missing ${item.missing.map((id) => skillLabel(id, names)).join(', ')}\n`
         + `      to keep its skills as they are: --accept-skills ${acceptanceFor(item)}`,
     ),
   );
