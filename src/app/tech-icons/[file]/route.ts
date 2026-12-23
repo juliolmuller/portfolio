@@ -7,11 +7,10 @@ const FILL = /^[0-9a-f]{6}$/;
 const notFound = (): Response => new Response(null, { status: 404 });
 
 /**
- * Content-addressed skill and technology logos (D59). The name is a hash of the
- * paths, so a changed icon gets a new URL and each file can be cached forever.
- * Only visible skills and technologies resolve. The document holds nothing but
- * `<path>` elements built from sanitized data (D54), so it cannot carry
- * script.
+ * Content-addressed skill logos (D59). The name is a hash of the paths, so a
+ * changed icon gets a new URL and each file can be cached forever. Only visible
+ * skills resolve. The document holds nothing but `<path>` elements built from
+ * sanitized data (D54), so it cannot carry script.
  */
 export async function GET(
   request: Request,
@@ -27,13 +26,9 @@ export async function GET(
   if (fill !== undefined && !FILL.test(fill)) return notFound();
 
   const content = getContent();
-  // Technologies are dropped in #91; skills then hold every logo.
-  const [skills, technologies] = await Promise.all([
-    content.getSkills('en'),
-    content.getTechnologies('en'),
-  ]);
+  const skills = await content.getSkills('en');
   const icon = findIconByHash(
-    [...skills.map((skill) => skill.icon), ...technologies.map((tech) => tech.icon)],
+    skills.map((skill) => skill.icon),
     hash,
   );
 

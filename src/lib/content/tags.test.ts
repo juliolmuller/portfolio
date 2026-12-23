@@ -18,6 +18,13 @@ describe('tagsForDocument', () => {
     expect(tagsForDocument('skill')).toEqual([contentTags.skills]);
   });
 
+  it('answers no tags for the legacy technology and practice types', () => {
+    expect(tagsForDocument('technology')).toEqual([]);
+    expect(tagsForDocument('practice')).toEqual([]);
+    expect(Object.keys(contentTags)).not.toContain('technologies');
+    expect(Object.keys(contentTags)).not.toContain('practices');
+  });
+
   it('covers skills in revalidate-all', () => {
     revalidateEverything();
 
