@@ -36,10 +36,6 @@ export function tagsForDocument(type: DocumentType, slugs: string[] = []): strin
       return [contentTags.experience];
     case 'featuredLink':
       return [contentTags.links];
-    // Legacy types, registered until #92: no public read depends on them.
-    case 'practice':
-    case 'technology':
-      return [];
     case 'profile':
       return [contentTags.profile];
     case 'project':

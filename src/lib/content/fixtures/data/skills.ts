@@ -1,4 +1,4 @@
-import { type LocalizedText, type SkillInput, type TechCategory } from '../../schema';
+import { type LocalizedText, type SkillCategory, type SkillInput } from '../../schema';
 import { FIXTURE_UPDATED_AT, L } from '../helpers';
 import { legacySkillId } from '../ids';
 
@@ -35,7 +35,7 @@ const monogram = (text?: string): Icon => ({
  * SharePoint, VS Code and GPT stay monograms (SVGL marks are gradients, masks
  * or evenodd — the sanitizer cannot keep them).
  */
-const inventory: Record<TechCategory, Entry[]> = {
+const inventory: Record<Exclude<SkillCategory, 'engineering'>, Entry[]> = {
   language: [
     {
       name: 'JavaScript',
@@ -628,7 +628,7 @@ const withLogo: SkillInput[] = Object.entries(inventory).flatMap(
       ...stored,
       id: legacySkillId('technology', entry.name),
       name: L(entry.name, entry.name),
-      categories: [category as TechCategory],
+      categories: [category as SkillCategory],
       ...entry.icon,
       showInCloud: true,
       priority: entry.priority,

@@ -5,15 +5,10 @@ import {
 } from '../../../../tests/support/sanity-memory';
 import { createFixtureDataset } from '../fixtures/dataset';
 import { L, meta } from '../fixtures/helpers';
+import { legacyOwnerLinksQuery } from '../migrations/legacy';
 import { parseDocument } from '../pipeline';
 import { documentSchemas, type SkillInput } from '../schema';
-import {
-  adminGetQuery,
-  adminListQuery,
-  EXPERIENCE_QUERY,
-  legacyOwnerLinksQuery,
-  PROJECTS_QUERY,
-} from './queries';
+import { adminGetQuery, adminListQuery, EXPERIENCE_QUERY, PROJECTS_QUERY } from './queries';
 
 const full: SkillInput = {
   ...meta('skill', 'clean-architecture'),
