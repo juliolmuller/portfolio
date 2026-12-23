@@ -1,6 +1,6 @@
 import { type SanityClient } from '@sanity/client';
 
-import { createLegacyDataset } from '../../../../tests/support/legacy-stack';
+import { legacySanityDocuments } from '../../../../tests/support/legacy-stack';
 import { withLegacyTechRefs } from '../../../../tests/support/legacy-tech-links';
 import {
   createMemoryGroqFetch,
@@ -29,9 +29,10 @@ const isOwner = (doc: SanityDocument): boolean =>
   doc._type === 'project' || doc._type === 'experience';
 
 function legacyDocuments(): StoredOwner[] {
-  return withLegacyTechRefs(createSanityMemoryDataset(createLegacyDataset())).map(
-    (doc) => ({ ...doc, _rev: 'r1' }) as StoredOwner,
-  );
+  return withLegacyTechRefs([
+    ...createSanityMemoryDataset(createFixtureDataset()),
+    ...legacySanityDocuments(),
+  ]).map((doc) => ({ ...doc, _rev: 'r1' }) as StoredOwner);
 }
 
 async function planFor(

@@ -1,20 +1,12 @@
 import { z } from 'zod';
 
-import {
-  type IconSource,
-  iconSources,
-  skillCategories,
-  techCategories,
-  titleFonts,
-} from './taxonomy';
+import { type IconSource, iconSources, skillCategories, titleFonts } from './taxonomy';
 
 export {
   type IconSource,
   iconSources,
   skillCategories,
   type SkillCategory,
-  techCategories,
-  type TechCategory,
   type TitleFont,
   titleFontLabels,
   titleFonts,
@@ -112,10 +104,10 @@ export const documentIdSchema = z
   .max(128)
   .regex(/^[a-z0-9][\w.-]*$/i, { message: 'Invalid document id' });
 
-const orderSchema = z.number().int().min(0).max(1_000_000);
-const visibleSchema = z.boolean().default(true);
+export const orderSchema = z.number().int().min(0).max(1_000_000);
+export const visibleSchema = z.boolean().default(true);
 
-const documentMeta = {
+export const documentMeta = {
   id: documentIdSchema,
   rev: z.string().max(64).optional(),
   updatedAt: z.iso.datetime({ offset: true }),
@@ -284,10 +276,7 @@ export const recommendedProfileSchema = z.object({
   visible: visibleSchema,
 });
 
-/**
- * Icon fields shared by technologies and skills (D93).
- */
-const techIconFields = {
+export const skillIconFields = {
   iconSlug: z
     .string()
     .max(64)
@@ -303,7 +292,7 @@ const techIconFields = {
     .optional(),
 };
 
-function checkTechIcon(
+export function checkSkillIcon(
   doc: {
     customSvg?: SvgData | undefined;
     iconSlug?: string | undefined;
@@ -330,33 +319,8 @@ function checkTechIcon(
   }
 }
 
-export const technologySchema = z
-  .object({
-    ...documentMeta,
-    name: text(40),
-    category: z.enum(techCategories),
-    iconSource: z.enum(iconSources),
-    ...techIconFields,
-    brandColor: hexColorSchema.optional(),
-    url: httpsUrlSchema.optional(),
-    priority: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-    order: orderSchema,
-    visible: visibleSchema,
-  })
-  .superRefine((tech, ctx) => {
-    checkTechIcon(tech, ctx);
-  });
-
-export const practiceSchema = z.object({
-  ...documentMeta,
-  label: localized(60),
-  order: orderSchema,
-  visible: visibleSchema,
-});
-
 /**
- * D93: skills replace technologies and practices. Registered in
- * `documentSchemas` (#56); `getSkills` reads it (#57); the UI adopts it later.
+ * Skills replaced technologies and practices (D93).
  */
 export const skillSchema = z
   .object({
@@ -371,7 +335,7 @@ export const skillSchema = z
       .max(skillCategories.length)
       .refine(isUnique, { message: 'Duplicate category' }),
     iconSource: z.enum(iconSources).optional(),
-    ...techIconFields,
+    ...skillIconFields,
     /**
      * Only matters with an icon. Not a refine (a read would skip the whole
      * document); the repository computes `inCloud` and the admin disables it.
@@ -384,7 +348,7 @@ export const skillSchema = z
     visible: visibleSchema,
   })
   .superRefine((skill, ctx) => {
-    checkTechIcon(skill, ctx);
+    checkSkillIcon(skill, ctx);
   });
 
 export const projectKinds = [
@@ -516,8 +480,6 @@ export const documentSchemas = {
   project: projectSchema,
   experience: experienceSchema,
   education: educationSchema,
-  technology: technologySchema,
-  practice: practiceSchema,
   skill: skillSchema,
 } as const;
 
@@ -542,8 +504,6 @@ export type RecommendedProfileDocument = DocumentOf<'recommendedProfile'>;
 export type ProjectDocument = DocumentOf<'project'>;
 export type ExperienceDocument = DocumentOf<'experience'>;
 export type EducationDocument = DocumentOf<'education'>;
-export type TechnologyDocument = DocumentOf<'technology'>;
-export type PracticeDocument = DocumentOf<'practice'>;
 export type SkillDocument = DocumentOf<'skill'>;
 export type SkillInput = DocumentInput<'skill'>;
 export type ImageField = z.infer<typeof imageSchema>;

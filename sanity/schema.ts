@@ -10,7 +10,6 @@
 import {
   iconSources,
   skillCategories,
-  techCategories,
   titleFontLabels,
   titleFonts,
 } from '../src/lib/content/taxonomy';
@@ -278,35 +277,6 @@ const documents: SchemaType[] = [
       skillRefs,
       ...common,
     ],
-  },
-  {
-    name: 'technology',
-    title: 'Technology',
-    type: 'document',
-    fields: [
-      field('name', 'string'),
-      field('category', 'string', {
-        options: list(techCategories),
-      }),
-      field('iconSource', 'string', {
-        options: list(iconSources),
-      }),
-      field('iconSlug', 'string'),
-      field('customSvg', 'svgData'),
-      field('monogram', 'string', { description: '1–3 capitals or digits' }),
-      field('brandColor', 'string', { description: '#rrggbb' }),
-      field('url', 'url'),
-      field('priority', 'number', {
-        options: { list: [1, 2, 3], layout: 'radio' },
-      }),
-      ...common,
-    ],
-  },
-  {
-    name: 'practice',
-    title: 'Practice',
-    type: 'document',
-    fields: [localeString('label'), ...common],
   },
   {
     name: 'skill',

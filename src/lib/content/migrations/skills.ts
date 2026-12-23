@@ -1,16 +1,11 @@
 import { derivedId } from '../ids';
-import {
-  type PracticeDocument,
-  type SkillDocument,
-  skillSchema,
-  type TechnologyDocument,
-} from '../schema';
+import { type SkillDocument, skillSchema } from '../schema';
+import { type PracticeDocument, type TechnologyDocument } from './legacy';
 
 /**
- * Pure copy mapping for epic #54 (D93); used by fixtures (#59), skills:migrate
- * (#65) and the dashboard check (#68). No I/O. Each mapper checks its result
- * against `skillSchema` and throws, naming the source id, instead of returning
- * a skill that a later write or read would reject.
+ * Pure copy mapping for `skills:migrate` (#65, D93). No I/O. Each mapper checks
+ * its result against `skillSchema` and throws, naming the source id, instead of
+ * returning a skill that a later write or read would reject.
  */
 
 /**

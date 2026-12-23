@@ -3,8 +3,9 @@ import 'server-only';
 import { z } from 'zod';
 
 import { stripNulls } from '../pipeline';
-import { adminListQuery, legacyOwnerLinksQuery } from '../sanity/queries';
-import { documentIdSchema, documentSchemas } from '../schema';
+import { adminListQuery } from '../sanity/queries';
+import { documentIdSchema, skillSchema } from '../schema';
+import { legacyListQuery, legacyOwnerLinksQuery, legacySchemas } from './legacy';
 import { type LegacyRefsInput } from './legacy-refs';
 import { type SkillCopyInput, type SkillOwnerRef } from './plan';
 
@@ -89,16 +90,18 @@ export async function loadSkillCopyInput(
 ): Promise<{ input: SkillCopyInput; skipped: SkippedDocument[] }> {
   const skipped: SkippedDocument[] = [];
 
-  async function sources<T extends 'practice' | 'skill' | 'technology'>(
-    type: T,
-  ): Promise<Array<z.infer<(typeof documentSchemas)[T]>>> {
-    const valid: Array<z.infer<(typeof documentSchemas)[T]>> = [];
+  async function sources<T extends z.ZodType>(
+    type: string,
+    schema: T,
+    query: string,
+  ): Promise<Array<z.infer<T>>> {
+    const valid: Array<z.infer<T>> = [];
 
-    for (const row of await loadRows(fetch, adminListQuery(type))) {
-      const result = documentSchemas[type].safeParse(row);
+    for (const row of await loadRows(fetch, query)) {
+      const result = schema.safeParse(row);
 
       if (result.success) {
-        valid.push(result.data as z.infer<(typeof documentSchemas)[T]>);
+        valid.push(result.data);
       } else {
         skipped.push({ type, id: idOf(row), paths: pathsOf(result.error) });
       }
@@ -107,9 +110,13 @@ export async function loadSkillCopyInput(
     return valid;
   }
 
-  const technologies = await sources('technology');
-  const practices = await sources('practice');
-  const skills = await sources('skill');
+  const technologies = await sources(
+    'technology',
+    legacySchemas.technology,
+    legacyListQuery('technology'),
+  );
+  const practices = await sources('practice', legacySchemas.practice, legacyListQuery('practice'));
+  const skills = await sources('skill', skillSchema, adminListQuery('skill'));
   const projects = await loadOwners(fetch, 'project', skipped);
   const experience = await loadOwners(fetch, 'experience', skipped);
 

@@ -1,8 +1,8 @@
 import { type TechIcon } from './types';
 
 /**
- * Technology logos are served as content-addressed files instead of inline
- * paths (D59): inline, every path shipped twice (HTML and RSC payload) and made
+ * Skill logos are served as content-addressed files instead of inline paths
+ * (D59): inline, every path shipped twice (HTML and RSC payload) and made
  * Home's document ~480 KB larger. Isomorphic: no server-only imports.
  */
 

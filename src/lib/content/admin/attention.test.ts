@@ -9,7 +9,7 @@ const asDocs = <T>(list: T[]): AdminDoc[] => list as unknown as AdminDoc[];
 describe('findAttention', () => {
   it('flags a missing translation, a missing alt text and SEO lengths', () => {
     const items = findAttention({
-      practice: asDocs([{ id: 'practice.1', label: { en: 'Testing', pt: ' ' } }]),
+      skill: asDocs([{ id: 'skill.1', name: { en: 'Testing', pt: ' ' } }]),
       project: asDocs([
         {
           id: 'project.1',
@@ -25,7 +25,7 @@ describe('findAttention', () => {
     });
     const text = items.map((item) => item.issue).join('\n');
 
-    expect(items.find((item) => item.id === 'practice.1')?.issue).toMatch(/missing in Portuguese/);
+    expect(items.find((item) => item.id === 'skill.1')?.issue).toMatch(/missing in Portuguese/);
     expect(text).toMatch(/Title \(en\) is 70/);
     expect(text).toMatch(/Summary \(en\) is 5/);
     expect(text).toMatch(/no alt text/);
@@ -33,7 +33,7 @@ describe('findAttention', () => {
 
   it('flags a missing translation on array items that carry a _key', () => {
     const items = findAttention({
-      practice: asDocs([{ id: 'practice.1', label: { _key: 'k1', en: 'Testing', pt: '' } }]),
+      skill: asDocs([{ id: 'skill.1', name: { _key: 'k1', en: 'Testing', pt: '' } }]),
     });
 
     expect(items[0]?.issue).toMatch(/missing in Portuguese/);
