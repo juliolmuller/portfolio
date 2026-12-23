@@ -80,7 +80,7 @@ Runs when an issue closes as completed, every 30 minutes (catches dependency edi
 ## AI-related product facts
 
 - Admin responses carry `X-Robots-Tag: noindex, nofollow, noarchive, nosniff…, noai, noimageai` (set in `src/proxy.ts`/`next.config.ts`; admin only on the allowed branch, API for `/api/**`).
-- Technology category `ai` ("AI agents & tooling") lists Cursor, VS Code, Claude, GPT, Gemini and Lovable (D39).
+- Skill category `ai` ("AI agents & tooling") lists Cursor, VS Code, Claude, GPT, Gemini and Lovable (D39).
 - The terminal and admin do not call any AI service. There are no LLM calls in the app.
 
 ## Lessons for the next iteration
@@ -99,4 +99,5 @@ Things that cost time and are easy to repeat:
 - **Don't leak the admin through side channels**: headers set in `next.config` apply to anonymous 404s too (D51); multipart POSTs get Next's 400, not 404 (D54).
 - **Performance targets in the original spec are unmet** (D58, D60). Decide deliberately before spending effort there; don't tighten the floors without a plan.
 - **A concurrency group serializes runs, it does not deduplicate them** (D95). A second sweep or dispatch simply waits and then does the same work. Make a trigger idempotent with a state check (remove the label before dispatching, skip what already has a plan or a PR), never by relying on timing.
-- **Fixture changes need a re-seed** (`sanity:seed --reset` on `development`), or technologies and categories drift between fixtures and Sanity (D39, SANITY.md).
+- **Fixture changes need a re-seed** (`sanity:seed --reset` on `development`), or skills and categories drift between fixtures and Sanity (D39, SANITY.md).
+- **Replace a Sanity type by expand and contract** (D93): add the new type and links, copy, switch writers and readers, and remove the old type last. Two facts set the order. Admin writes unset every stored field the converter does not emit, so an app version that does not know a new field erases it on save: register the field before writing data to it, and freeze edits while an older version is live. Strong references block the delete of a referenced document, drafts included, so unset the old links before deleting. Keep the old schemas and queries inside the migration module, so the script still runs after the app forgets the type.
