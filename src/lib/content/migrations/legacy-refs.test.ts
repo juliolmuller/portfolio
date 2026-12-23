@@ -10,6 +10,7 @@ import { createFixtureDataset } from '../fixtures/dataset';
 import { type SanityDocument } from '../sanity/documents';
 import { loadLegacyOwners } from './input';
 import {
+  acceptanceFor,
   isUnsetComplete,
   type LegacyRefsPlan,
   planUnsetLegacyRefs,
@@ -152,27 +153,41 @@ describe('planUnsetLegacyRefs', () => {
     first!.skills = [];
     second!.skills = [];
 
-    const plan = await planFor(documents, [first!._id]);
+    const plan = await planFor(documents, [`${first!._id}@r1`]);
 
     expect(plan.unset.map((item) => item.id)).toContain(first!._id);
     expect(plan.refused.map((item) => item.id)).toEqual([second!._id]);
-    expect(plan.notRefused).toEqual([]);
+    expect(plan.unmatched).toEqual([]);
   });
 
-  it('reports an accepted id that needs no acceptance', async () => {
+  it('refuses an accepted owner again once it was edited', async () => {
     const documents = legacyDocuments();
-    const mirrored = documents.find(isOwner)!._id;
+    const owner = documents.find((doc) => (doc.technologies?.length ?? 0) > 1)!;
 
-    expect((await planFor(documents, [mirrored, 'project.typo'])).notRefused).toEqual([
-      mirrored,
-      'project.typo',
-    ]);
+    owner.skills = [];
+
+    const [refused] = (await planFor(documents)).refused;
+    const acceptance = acceptanceFor(refused!);
+
+    Object.assign(owner, { _rev: 'r2' });
+
+    const plan = await planFor(documents, [acceptance]);
+
+    expect(plan.refused.map((item) => item.id)).toEqual([owner._id]);
+    expect(plan.unmatched).toEqual([acceptance]);
+  });
+
+  it('reports an acceptance that no refused owner needs', async () => {
+    const documents = legacyDocuments();
+    const accepted = [`${documents.find(isOwner)!._id}@r1`, 'project.typo@r1'];
+
+    expect((await planFor(documents, accepted)).unmatched).toEqual(accepted);
   });
 
   it('is complete when no owner has the field', async () => {
     const plan = await planFor(createSanityMemoryDataset(createFixtureDataset()));
 
-    expect(plan).toEqual({ unset: [], refused: [], notRefused: [] });
+    expect(plan).toEqual({ unset: [], refused: [], unmatched: [] });
     expect(isUnsetComplete(plan)).toBe(true);
   });
 });
