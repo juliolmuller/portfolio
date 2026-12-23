@@ -86,7 +86,10 @@ bun run skills:migrate --unset-legacy-refs --dataset production --apply --force
 ```
 
 - It touches nothing but that field, on published documents. Publish or discard open Studio drafts first: a draft keeps its own copy of the field and would bring it back when published.
-- An owner that links a technology without linking its skill is refused and left untouched, and the command exits 1. If the link is missing, run `skills:migrate --apply` first; if it was removed on purpose, save the owner in the admin, which drops the field.
+- An owner that links a technology without linking its skill is refused and left untouched. The dry run only reports it; `--apply` and `--check` also exit 1. The script cannot tell a link that was never copied from one removed on purpose, so decide owner by owner, using the skill names it prints:
+  - Some of the skills belong there: open the owner in the admin, tick them and save. The save also drops the field.
+  - None of them does: confirm the owner with `--accept-skills <owner id>` next to `--unset-legacy-refs` (repeat the flag for more owners). An id that is not refused stops the run before anything is written.
+  - Do not run `skills:migrate --apply` to fix a refusal: it links every missing skill on every owner, including the ones removed on purpose. The exception is a skill printed as "no such skill", which was never copied: run it then, and untick in the admin any link it brought back.
 - Each patch checks the revision it read. If an owner was edited meanwhile, its batch (up to 100 documents) is not written: run the command again.
 - No public read uses the field, so there is nothing to revalidate.
 
