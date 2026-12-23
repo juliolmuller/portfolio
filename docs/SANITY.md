@@ -86,7 +86,7 @@ bun run skills:migrate --dataset production --apply --force
 - A "changed since it was read" error means an owner was edited meanwhile: run the command again.
 - The script does not revalidate. Press "Revalidate all public pages" in the admin dashboard afterwards.
 
-**Unset legacy references.** Once the release is deployed and `skills:migrate --check` passes, remove the unused `technologies` field from every project and experience entry:
+**Unset legacy references.** Once the release is deployed, remove the unused `technologies` field from every project and experience entry:
 
 ```sh
 bun run skills:migrate --unset-legacy-refs --dataset development            # dry run, writes nothing
