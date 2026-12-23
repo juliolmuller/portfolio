@@ -194,7 +194,7 @@ describe('projectNode', () => {
       repository.getSkills(locale),
       repository.getProjects(locale),
     ]);
-    const names = new Map(createFixtureDataset().technology.map((tech) => [tech.id, tech.name]));
+    const names = new Map(skills.map((skill) => [skill.id, skill.name]));
 
     const withKeywords: string[] = [];
 
@@ -206,7 +206,7 @@ describe('projectNode', () => {
       if (found.status !== 'found') throw new Error('fixture project missing');
 
       const legacy = (
-        createFixtureDataset().project.find((project) => project.slug === summary.slug)?.techIds
+        createFixtureDataset().project.find((project) => project.slug === summary.slug)?.skillIds
         ?? []
       )
         .map((id) => names.get(id))
@@ -216,6 +216,10 @@ describe('projectNode', () => {
       expect(projectNode(locale, found.project, skills)).toMatchObject({ keywords: legacy });
 
       if (legacy) withKeywords.push(summary.slug);
+
+      if (summary.slug === 'orbit-dashboard') {
+        expect(legacy).toBe('TypeScript, React, Next.js, PostgreSQL, Redis');
+      }
     }
 
     // Guards against both sides being empty for every project.

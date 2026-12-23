@@ -142,9 +142,7 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
         expect(lookup.project.gallery[0]?.caption).toBeTruthy();
         expect('techIds' in lookup.project).toBe(false);
         expect(lookup.project.skillIds).toEqual(
-          createFixtureDataset()
-            .project.find((project) => project.slug === 'orbit-dashboard')
-            ?.techIds?.map(skillIdFor),
+          ['TypeScript', 'React', 'Next.js', 'PostgreSQL', 'Redis'].map(skillRef),
         );
         expect(wordCount(lookup.project.body ?? '')).toBeGreaterThanOrEqual(400);
       }
@@ -188,9 +186,7 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       expect(entries[0]?.roles[0]?.title).toBe('Engenheiro Full Stack Sênior');
       expect(entries.every((entry) => !('techIds' in entry))).toBe(true);
       expect(entries[0]?.skillIds).toEqual(
-        createFixtureDataset()
-          .experience.find((entry) => entry.id === entries[0]?.id)
-          ?.techIds?.map(skillIdFor),
+        ['TypeScript', 'React', 'Next.js', 'Node.js', 'PostgreSQL', 'AWS', 'Docker'].map(skillRef),
       );
     });
 

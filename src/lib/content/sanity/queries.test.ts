@@ -1,3 +1,4 @@
+import { legacyTechIdsFor, withLegacyTechRefs } from '../../../../tests/support/legacy-tech-links';
 import {
   createMemoryGroqFetch,
   createSanityMemoryDataset,
@@ -6,7 +7,13 @@ import { createFixtureDataset } from '../fixtures/dataset';
 import { L, meta } from '../fixtures/helpers';
 import { parseDocument } from '../pipeline';
 import { documentSchemas, type SkillInput } from '../schema';
-import { adminGetQuery, adminListQuery, EXPERIENCE_QUERY, PROJECTS_QUERY } from './queries';
+import {
+  adminGetQuery,
+  adminListQuery,
+  EXPERIENCE_QUERY,
+  legacyOwnerLinksQuery,
+  PROJECTS_QUERY,
+} from './queries';
 
 const full: SkillInput = {
   ...meta('skill', 'clean-architecture'),
@@ -60,25 +67,63 @@ describe('public reads', () => {
   });
 
   it.each(['project', 'experience'] as const)(
-    'keep the stored technology links in the %s admin projections',
+    'no longer carry technology links in the %s admin projections',
     async (type) => {
       const dataset = createFixtureDataset();
       const doc = dataset[type][0];
 
       if (!doc) throw new Error(`Expected a fixture ${type}`);
 
-      expect(doc.techIds?.length).toBeGreaterThan(0);
+      const legacyFetch = createMemoryGroqFetch(
+        withLegacyTechRefs(createSanityMemoryDataset(dataset)),
+      );
 
       for (const query of [adminGetQuery(type), adminListQuery(type)]) {
-        const rows = await fetchGroq(query, { id: doc.id }, []);
+        const rows = await legacyFetch(query, { id: doc.id }, []);
         const row = Array.isArray(rows)
           ? rows.find((r) => r._id === doc.id || r.id === doc.id)
           : rows;
 
-        expect(row).toMatchObject({ techIds: doc.techIds });
+        expect(row).toMatchObject({ id: doc.id });
+        expect(row).not.toHaveProperty('techIds');
       }
     },
   );
+
+  it.each(['project', 'experience'] as const)(
+    'reads the raw legacy technology links of %s owners',
+    async (type) => {
+      const dataset = createFixtureDataset();
+      const legacyFetch = createMemoryGroqFetch(
+        withLegacyTechRefs(createSanityMemoryDataset(dataset)),
+      );
+      const rows = (await legacyFetch(legacyOwnerLinksQuery(type), {}, [])) as Array<{
+        id: string;
+        skillIds: string[];
+        techIds?: null | string[];
+      }>;
+
+      expect(rows).toHaveLength(dataset[type].length);
+
+      for (const row of rows) expect(row.techIds).toEqual(legacyTechIdsFor(row.skillIds));
+
+      if (type === 'project') {
+        const orbit = dataset.project.find((project) => project.slug === 'orbit-dashboard');
+
+        expect(rows.find((row) => row.id === orbit?.id)?.techIds?.length).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  it('returns no technology links for an owner without the stored field', async () => {
+    const rows = (await fetchGroq(legacyOwnerLinksQuery('project'), {}, [])) as Array<{
+      techIds?: null | string[];
+    }>;
+
+    expect(rows.length).toBeGreaterThan(0);
+
+    for (const row of rows) expect(row.techIds ?? []).toEqual([]);
+  });
 });
 
 describe('admin education projection', () => {

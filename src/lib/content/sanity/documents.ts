@@ -234,7 +234,6 @@ const converters: Converters = {
       year: doc.year,
       kind: doc.kind,
       status: doc.status,
-      technologies: references(doc.id, 'technologies', doc.techIds),
       skills: skillReferences(doc.id, doc.skillIds),
       cover: optional(doc.cover, (cover) => image(assets, cover)),
       gallery: (doc.gallery ?? []).map((item, index) => ({
@@ -274,7 +273,6 @@ const converters: Converters = {
           bullets: localeStrings(doc.id, `roles.${index}.bullets`, role.bullets ?? []),
         }),
       ),
-      technologies: references(doc.id, 'technologies', doc.techIds),
       skills: skillReferences(doc.id, doc.skillIds),
       collapsedByDefault: doc.collapsedByDefault ?? false,
       order: doc.order,

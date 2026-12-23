@@ -12,7 +12,7 @@
  *
  * Validators read the zod schemas in `src/lib/content/schema.ts` directly, so
  * limits, patterns and both-languages rules cannot drift. Cross-field and
- * cross-document rules (slug uniqueness, existing technologies, icon source
+ * cross-document rules (slug uniqueness, existing skills, icon source
  * requirements) stay with the admin service and the read pipeline, which skips
  * and logs an invalid document instead of publishing it.
  */
@@ -41,14 +41,13 @@ type Field = (typeof schemaTypes)[number]['fields'][number];
 export const singletonTypes = ['profile', 'contact', 'resume'] as const;
 
 /**
- * Storage fields that have no field-level twin in the zod contract:
- * `technologies` and `skills` are references (zod checks `techIds` and
- * `skillIds`), and resume files are assets that the read path resolves to
- * URLs.
+ * Storage fields that have no field-level twin in the zod contract: `skills`
+ * are references (zod checks `skillIds`), and resume files are assets that the
+ * read path resolves to URLs.
  */
 export const UNVALIDATED_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  project: ['technologies', 'skills'],
-  experience: ['technologies', 'skills'],
+  project: ['skills'],
+  experience: ['skills'],
   education: ['skills'],
   resume: ['file'],
 };
