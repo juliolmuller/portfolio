@@ -690,11 +690,29 @@ test.describe('singletons and lists', () => {
     await expect(page).toHaveURL(/\/admin\/skills$/);
   });
 
-  test('the former Technologies and Practices areas are gone', async ({ page }) => {
-    await signIn(page);
+  test('the former Technologies and Practices areas are gone', async ({ page, playwright }) => {
+    const paths = ['/admin/technologies', '/admin/technologies/new', '/admin/practices'];
+    const { baseURL } = test.info().project.use;
+    const anonymous = await playwright.request.newContext({ baseURL });
+    const unknown = await (await anonymous.get('/definitely-not-here')).text();
 
-    for (const path of ['/admin/technologies', '/admin/technologies/new', '/admin/practices']) {
+    for (const path of paths) {
+      const response = await anonymous.get(path);
+
+      expect(response.status(), path).toBe(404);
+      expect(await response.text(), path).toBe(unknown);
+    }
+
+    await anonymous.dispose();
+    await signIn(page);
+    await page.goto('/definitely-not-here');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    const notFound = await page.locator('body').innerText();
+
+    for (const path of paths) {
       expect((await page.goto(path))?.status(), path).toBe(404);
+      await expect(page.locator('body'), path).toHaveText(notFound, { useInnerText: true });
     }
 
     await page.goto('/admin');
