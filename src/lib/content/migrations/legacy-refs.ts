@@ -23,6 +23,10 @@ export interface LegacyRefsOwner {
 
 export interface LegacyRefsPlan {
   /**
+   * Ids passed as accepted that match no refused owner, such as a typo.
+   */
+  notRefused: string[];
+  /**
    * Owners left untouched, with the skill ids their technologies map to and
    * their `skills` lack.
    */
@@ -32,8 +36,17 @@ export interface LegacyRefsPlan {
 
 const BATCH_SIZE = 100;
 
-export function planUnsetLegacyRefs(input: LegacyRefsInput): LegacyRefsPlan {
-  const plan: LegacyRefsPlan = { unset: [], refused: [] };
+/**
+ * `accepted` holds the ids of owners whose current skills are right as they
+ * are, although they lack some of the linked technologies. Only a person can
+ * tell a link removed on purpose from one that was never copied.
+ */
+export function planUnsetLegacyRefs(
+  input: LegacyRefsInput,
+  accepted: readonly string[] = [],
+): LegacyRefsPlan {
+  const plan: LegacyRefsPlan = { unset: [], refused: [], notRefused: [] };
+  const pending = new Set(accepted);
   const owners: Array<[SkillOwnerType, SkillOwnerRef[]]> = [
     ['project', input.projects],
     ['experience', input.experience],
@@ -46,13 +59,15 @@ export function planUnsetLegacyRefs(input: LegacyRefsInput): LegacyRefsPlan {
       const have = new Set(skillIds);
       const missing = [...new Set(mapTechIds(techIds))].filter((skillId) => !have.has(skillId));
 
-      if (missing.length > 0) {
+      if (missing.length > 0 && !pending.delete(id)) {
         plan.refused.push({ type, id, rev, missing });
       } else {
         plan.unset.push({ type, id, rev, links: techIds.length });
       }
     }
   }
+
+  plan.notRefused = [...pending];
 
   return plan;
 }

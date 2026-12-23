@@ -32,13 +32,16 @@ function legacyDocuments(): StoredOwner[] {
   );
 }
 
-async function planFor(documents: SanityDocument[]): Promise<LegacyRefsPlan> {
+async function planFor(
+  documents: SanityDocument[],
+  accepted: string[] = [],
+): Promise<LegacyRefsPlan> {
   const fetch = createMemoryGroqFetch(documents);
   const { input, skipped } = await loadLegacyOwners((query) => fetch(query, {}, []));
 
   expect(skipped).toEqual([]);
 
-  return planUnsetLegacyRefs(input);
+  return planUnsetLegacyRefs(input, accepted);
 }
 
 /**
@@ -140,10 +143,34 @@ describe('planUnsetLegacyRefs', () => {
     expect(plan.unset.map((item) => item.id)).not.toContain(owner._id);
   });
 
+  it('unsets a refused owner only when that owner is accepted', async () => {
+    const documents = legacyDocuments();
+    const [first, second] = documents.filter((doc) => (doc.technologies?.length ?? 0) > 1);
+
+    first!.skills = [];
+    second!.skills = [];
+
+    const plan = await planFor(documents, [first!._id]);
+
+    expect(plan.unset.map((item) => item.id)).toContain(first!._id);
+    expect(plan.refused.map((item) => item.id)).toEqual([second!._id]);
+    expect(plan.notRefused).toEqual([]);
+  });
+
+  it('reports an accepted id that needs no acceptance', async () => {
+    const documents = legacyDocuments();
+    const mirrored = documents.find(isOwner)!._id;
+
+    expect((await planFor(documents, [mirrored, 'project.typo'])).notRefused).toEqual([
+      mirrored,
+      'project.typo',
+    ]);
+  });
+
   it('is complete when no owner has the field', async () => {
     const plan = await planFor(createSanityMemoryDataset(createFixtureDataset()));
 
-    expect(plan).toEqual({ unset: [], refused: [] });
+    expect(plan).toEqual({ unset: [], refused: [], notRefused: [] });
     expect(isUnsetComplete(plan)).toBe(true);
   });
 });
