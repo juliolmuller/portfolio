@@ -8,7 +8,6 @@ import { ContactForm, ProfileForm, ResumeForm } from './forms/identity';
 import { LinkForm, RecommendedForm } from './forms/people';
 import { ProjectForm } from './forms/project';
 import { SkillForm } from './forms/skills';
-import { PracticeForm, TechnologyForm } from './forms/stack';
 
 type Values = Record<string, unknown>;
 
@@ -194,27 +193,5 @@ export const AREA_CONFIG: Record<string, AreaConfig> = {
     }),
     Form: SkillForm,
     needsSkillOwners: true,
-  },
-
-  technologies: {
-    columns: ['Name', 'Category', 'Prominence'],
-    filterColumns: [1],
-    cells: (doc) => [str(doc, 'name'), str(doc, 'category'), str(doc, 'priority')],
-    name: (doc) => str(doc, 'name'),
-    defaults: () => ({
-      category: 'frontend',
-      iconSource: 'monogram',
-      priority: 2,
-      visible: true,
-    }),
-    Form: TechnologyForm,
-  },
-
-  practices: {
-    columns: ['Practice'],
-    cells: (doc) => [en(doc, 'label')],
-    name: (doc) => en(doc, 'label'),
-    defaults: () => ({ label: blank(), visible: true }),
-    Form: PracticeForm,
   },
 };

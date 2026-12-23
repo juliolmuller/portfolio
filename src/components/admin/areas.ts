@@ -2,11 +2,6 @@ import { type DocumentType } from '@/lib/content/schema';
 
 export interface AreaMeta {
   label: string;
-  /**
-   * Frozen after the move to Skills (D102): read-only, no "New …", marked
-   * "(legacy)" in the sidebar.
-   */
-  legacy?: true;
   singleton?: boolean;
   /**
    * Singular noun for buttons and titles.
@@ -49,20 +44,6 @@ export const AREAS: AreaMeta[] = [
   },
   { slug: 'skills', label: 'Skills', singular: 'skill', type: 'skill' },
   {
-    slug: 'technologies',
-    label: 'Technologies',
-    singular: 'technology',
-    type: 'technology',
-    legacy: true,
-  },
-  {
-    slug: 'practices',
-    label: 'Practices',
-    singular: 'practice',
-    type: 'practice',
-    legacy: true,
-  },
-  {
     slug: 'contact',
     label: 'Contact',
     singular: 'contact',
@@ -84,7 +65,7 @@ export const findArea = (slug: string): AreaMeta | undefined =>
 export const ADMIN_NAV = [
   { label: 'Dashboard', href: '/admin' },
   ...AREAS.map((area) => ({
-    label: area.legacy ? `${area.label} (legacy)` : area.label,
+    label: area.label,
     href: `/admin/${area.slug}`,
   })),
 ];

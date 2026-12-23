@@ -5,10 +5,8 @@ import { findArea, idToSegment } from '@/components/admin/areas';
 import { CollectionList } from '@/components/admin/collection-list';
 import { DocumentEditor } from '@/components/admin/editor/form';
 import { loadFormOptions } from '@/components/admin/form-options';
-import { LegacyNotice } from '@/components/admin/legacy-notice';
 import { requireAdmin } from '@/lib/auth/session';
 import { getAdminStore } from '@/lib/content/admin';
-import { readOnlyReasonFor } from '@/lib/content/admin/service';
 
 export default async function AreaPage({
   params,
@@ -22,7 +20,6 @@ export default async function AreaPage({
   if (!area || !config) notFound();
 
   const store = getAdminStore();
-  const readOnlyReason = readOnlyReasonFor(store, area.type);
 
   if (area.singleton) {
     const doc = await store.get(area.type, area.type);
@@ -34,7 +31,7 @@ export default async function AreaPage({
         id={null}
         initial={doc ?? config.defaults()}
         rev={doc?.rev}
-        readOnlyReason={readOnlyReason}
+        readOnlyReason={store.readOnlyReason}
         basePath={`/admin/${slug}`}
         title={area.label}
         singleton
@@ -49,11 +46,6 @@ export default async function AreaPage({
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="text-h2">{area.label}</h1>
-      {area.legacy ? (
-        <p role="status" className="mt-4 rounded-md border border-warn/50 p-3 text-small text-warn">
-          <LegacyNotice label={area.label} />
-        </p>
-      ) : null}
       <div className="mt-6">
         <CollectionList
           type={area.type}
@@ -62,8 +54,8 @@ export default async function AreaPage({
           columns={config.columns}
           filterColumns={config.filterColumns ?? []}
           hasFeatured={config.hasFeatured === true}
-          readOnly={readOnlyReason !== null}
-          newHref={area.legacy ? null : `/admin/${slug}/new`}
+          readOnly={store.readOnlyReason !== null}
+          newHref={`/admin/${slug}/new`}
           rows={docs.map((doc) => ({
             id: doc.id,
             rev: doc.rev,
