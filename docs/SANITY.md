@@ -90,7 +90,7 @@ bun run skills:migrate --unset-legacy-refs --dataset production --apply --force
   - Some of the skills belong there: open the owner in the admin, tick them and save. The save also drops the field.
   - None of them does: add the `--accept-skills <id>@<revision>` that the dry run prints under that owner (repeat the flag for more owners). It accepts only the version you reviewed: if the owner was edited since, was already unset or is mistyped, the run stops before anything is written.
   - Do not run `skills:migrate --apply` to fix a refusal: it links every missing skill on every owner, including the ones removed on purpose. The exception is a skill printed as "no such skill", which was never copied. Then, in this order:
-    1. Save the dry run to a file (add `| tee .cache/refused-<dataset>.txt`) and mark in it every link that was removed on purpose. After the copy nothing in the dataset tells those links apart, so the file is the only record.
+    1. Save the dry run to a file (create `.cache` if needed and add `| tee .cache/refused-<dataset>.txt`) and mark in it every link that was removed on purpose. After the copy nothing in the dataset tells those links apart, so the file is the only record.
     2. Run `skills:migrate --apply`.
     3. In the admin, untick every marked link, and tick it off in the file.
     4. Only when the whole file is ticked off, go on with `--unset-legacy-refs`. If you were interrupted, finish the file first: neither `--check` reports what is left in it.
