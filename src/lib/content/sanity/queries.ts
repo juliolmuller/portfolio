@@ -152,4 +152,4 @@ export const adminGetQuery = (type: keyof typeof ADMIN_FIELDS): string =>
  * removed with the technology type (#92/#93).
  */
 export const legacyOwnerLinksQuery = (type: 'experience' | 'project'): string =>
-  `*[_type == "${type}"]{ "id": _id, "rev": _rev, "techIds": technologies[]._ref, "skillIds": skills[]._ref }`;
+  `*[_type == "${type}"]{ "id": _id, "rev": _rev, "hasLegacyRefs": defined(technologies), "techIds": technologies[]._ref, "skillIds": skills[]._ref }`;
