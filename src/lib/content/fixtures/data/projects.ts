@@ -1,6 +1,5 @@
 import { type DocumentInput } from '../../schema';
 import { fixtureImage, L, meta } from '../helpers';
-import { techId } from '../ids';
 import { skillRef } from './skills';
 
 const ORBIT_BODY_EN = `## Why this concept exists
@@ -89,7 +88,6 @@ export const projects: Array<DocumentInput<'project'>> = [
     year: 2025,
     kind: 'web',
     status: 'live',
-    techIds: ['TypeScript', 'React', 'Next.js', 'PostgreSQL', 'Redis'].map(techId),
     skillIds: ['TypeScript', 'React', 'Next.js', 'PostgreSQL', 'Redis'].map(skillRef),
     cover: fixtureImage(
       'project-orbit-dashboard-cover',
@@ -191,7 +189,6 @@ export const projects: Array<DocumentInput<'project'>> = [
     year: 2026,
     kind: 'mobile',
     status: 'in-progress',
-    techIds: ['TypeScript', 'React', 'Node.js', 'PostgreSQL'].map(techId),
     skillIds: ['TypeScript', 'React', 'Node.js', 'PostgreSQL'].map(skillRef),
     cover: fixtureImage(
       'project-pocket-ledger-cover',
@@ -246,7 +243,6 @@ export const projects: Array<DocumentInput<'project'>> = [
     year: 2021,
     kind: 'desktop',
     status: 'archived',
-    techIds: ['TypeScript', 'Node.js', 'Go'].map(techId),
     skillIds: ['TypeScript', 'Node.js', 'Go'].map(skillRef),
     cover: fixtureImage(
       'project-tidy-desk-cover',
@@ -299,7 +295,6 @@ export const projects: Array<DocumentInput<'project'>> = [
     year: 2022,
     kind: 'automation',
     status: 'private',
-    techIds: ['Python', 'Excel / Power Query', 'SharePoint', 'Power BI'].map(techId),
     skillIds: ['Python', 'Excel / Power Query', 'SharePoint', 'Power BI'].map(skillRef),
     title: L('Invoice Bot', 'Invoice Bot'),
     tagline: L(
@@ -345,7 +340,6 @@ export const projects: Array<DocumentInput<'project'>> = [
     year: 2024,
     kind: 'integration',
     status: 'live',
-    techIds: ['Node.js', 'TypeScript', 'Stripe', 'RabbitMQ', 'PostgreSQL'].map(techId),
     skillIds: ['Node.js', 'TypeScript', 'Stripe', 'RabbitMQ', 'PostgreSQL'].map(skillRef),
     cover: fixtureImage(
       'project-pay-bridge-cover',
@@ -408,7 +402,6 @@ export const projects: Array<DocumentInput<'project'>> = [
     year: 2023,
     kind: 'open-source',
     status: 'live',
-    techIds: ['TypeScript', 'Node.js', 'Git', 'GitHub'].map(techId),
     skillIds: ['TypeScript', 'Node.js', 'Git', 'GitHub'].map(skillRef),
     cover: fixtureImage(
       'project-lint-kit-cover',
@@ -461,7 +454,6 @@ export const projects: Array<DocumentInput<'project'>> = [
     year: 2026,
     kind: 'web',
     status: 'in-progress',
-    techIds: ['Vue.js'].map(techId),
     skillIds: ['Vue.js'].map(skillRef),
     title: L('Scratch Pad', 'Scratch Pad'),
     tagline: L(

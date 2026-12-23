@@ -236,14 +236,6 @@ export function createAdminService(
       if (previous) errors['previousSlugs'] = `"${previous}" is the slug of another project`;
     }
 
-    if (type === 'project' || type === 'experience') {
-      const known = new Set((await store.list('technology')).map((tech) => tech.id));
-
-      (doc['techIds'] as string[]).forEach((techId, index) => {
-        if (!known.has(techId)) errors[`techIds.${index}`] = 'Unknown technology';
-      });
-    }
-
     if (type === 'project' || type === 'experience' || type === 'education') {
       const known = new Set((await store.list('skill')).map((skill) => skill.id));
 

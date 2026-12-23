@@ -223,6 +223,14 @@ describe('content schema', () => {
     });
   });
 
+  it('strips a stray techIds from projects and experience', () => {
+    const parsedProject = projectSchema.parse({ ...project, techIds: ['technology.x'] });
+    const parsedJob = experienceSchema.parse({ ...job, techIds: ['technology.x'] });
+
+    expect('techIds' in parsedProject).toBe(false);
+    expect('techIds' in parsedJob).toBe(false);
+  });
+
   describe('project skillIds', () => {
     const ids = (count: number): string[] =>
       Array.from(

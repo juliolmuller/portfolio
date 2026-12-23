@@ -48,9 +48,6 @@ const PROJECT_SUMMARY = /* groq */ `
   links{ live, repo },
   title, tagline, summary, role, context, approach, highlights, outcome`;
 
-// The admin still reads and writes the stored technology links until #87.
-const ADMIN_TECH_IDS = /* groq */ `"techIds": technologies[]._ref`;
-
 const PROJECT_LONG_FORM = /* groq */ `
   "gallery": gallery[]{ ${IMAGE}, caption },
   body`;
@@ -134,8 +131,8 @@ const ADMIN_FIELDS = {
   resume: RESUME_FIELDS,
   featuredLink: LINK_FIELDS,
   recommendedProfile: RECOMMENDED_FIELDS,
-  project: `${PROJECT_SUMMARY}, ${ADMIN_TECH_IDS}, ${PROJECT_LONG_FORM}`,
-  experience: `${EXPERIENCE_FIELDS}, ${ADMIN_TECH_IDS}`,
+  project: `${PROJECT_SUMMARY}, ${PROJECT_LONG_FORM}`,
+  experience: EXPERIENCE_FIELDS,
   education: EDUCATION_FIELDS,
   technology: TECHNOLOGY_FIELDS,
   practice: PRACTICE_FIELDS,
@@ -147,7 +144,7 @@ const ADMIN_FIELDS = {
  */
 const ADMIN_LIST_FIELDS: Record<keyof typeof ADMIN_FIELDS, string> = {
   ...ADMIN_FIELDS,
-  project: `${PROJECT_SUMMARY}, ${ADMIN_TECH_IDS}`,
+  project: PROJECT_SUMMARY,
 };
 
 export const adminListQuery = (type: keyof typeof ADMIN_FIELDS): string =>
@@ -155,3 +152,10 @@ export const adminListQuery = (type: keyof typeof ADMIN_FIELDS): string =>
 
 export const adminGetQuery = (type: keyof typeof ADMIN_FIELDS): string =>
   `*[_type == "${type}" && _id == $id][0]{${ADMIN_FIELDS[type]}\n}`;
+
+/**
+ * Raw stored technology links, read only by the skills migration (#65, #88);
+ * removed with the technology type (#92/#93).
+ */
+export const legacyOwnerLinksQuery = (type: 'experience' | 'project'): string =>
+  `*[_type == "${type}"]{ "id": _id, "rev": _rev, "techIds": technologies[]._ref, "skillIds": skills[]._ref }`;
