@@ -1,8 +1,8 @@
 import { icons as lucideIcons } from 'lucide-react';
+import { createHash } from 'node:crypto';
 
-import { skillIdFor } from '../migrations/skills';
 import { documentSchemas, documentTypes } from '../schema';
-import { practiceSkillRef, skillRef } from './data/skills';
+import { skillRef } from './data/skills';
 import { createFixtureDataset } from './dataset';
 
 const dataset = createFixtureDataset();
@@ -21,30 +21,35 @@ function collectStrings(value: unknown, out: string[] = []): string[] {
 }
 
 describe('fixture dataset', () => {
-  it('has exactly one skill copy per technology and practice', () => {
-    const sources = [...dataset.technology, ...dataset.practice];
+  it('keeps the 112 skill ids stable, so a re-seed leaves no stale documents', () => {
     const ids = dataset.skill.map((skill) => skill.id);
 
     expect(ids).toHaveLength(112);
-    expect(new Set(ids)).toEqual(new Set(sources.map((source) => skillIdFor(source.id))));
-
-    for (const technology of dataset.technology) {
-      const skill = dataset.skill.find((entry) => entry.id === skillIdFor(technology.id));
-
-      expect(skill?.name).toEqual({ en: technology.name, pt: technology.name });
-    }
-    for (const practice of dataset.practice) {
-      const skill = dataset.skill.find((entry) => entry.id === skillIdFor(practice.id));
-
-      expect(skill?.name).toEqual(practice.label);
-    }
+    // Golden digest of the ids in order: a new value means the development
+    // dataset needs `sanity:seed --reset`.
+    expect(createHash('sha256').update(ids.join('\n')).digest('hex')).toBe(
+      '44b481576c20b301e97ae3b3d34c5089fdd9742679a4c7b91dffb7190fa17dc8',
+    );
   });
 
-  it('resolves skillRef to the technology copy and rejects unknown names', () => {
-    const typescript = dataset.skill.find((skill) => skill.name.en === 'TypeScript');
+  it('puts every skill with an icon in the cloud and the engineering ones after them', () => {
+    const cloud = dataset.skill.filter((skill) => skill.showInCloud);
+    const rest = dataset.skill.filter((skill) => !skill.showInCloud);
 
-    expect(skillRef('TypeScript')).toBe(typescript?.id);
+    expect(cloud).toHaveLength(96);
+    expect(cloud.every((skill) => skill.iconSource)).toBe(true);
+    expect(rest).toHaveLength(16);
+    expect(rest.every((skill) => skill.categories.join() === 'engineering')).toBe(true);
+    expect(Math.min(...rest.map((skill) => skill.order))).toBeGreaterThan(
+      Math.max(...cloud.map((skill) => skill.order)),
+    );
+  });
+
+  it('resolves skillRef by English name and rejects unknown names', () => {
+    const solution = dataset.skill.find((skill) => skill.name.en === 'Solution architecture');
+
     expect(skillRef('TypeScript')).toBe('skill.99609fbb-7be5-5f16-8d36-abe063d9df76');
+    expect(skillRef('Solution architecture')).toBe(solution?.id);
     expect(() => skillRef('Nope')).toThrow('Nope');
   });
 
@@ -75,13 +80,6 @@ describe('fixture dataset', () => {
     expect(orbit?.skillIds).toEqual(
       ['TypeScript', 'React', 'Next.js', 'PostgreSQL', 'Redis'].map(skillRef),
     );
-  });
-
-  it('resolves practiceSkillRef to the practice copy and rejects unknown labels', () => {
-    const solution = dataset.skill.find((skill) => skill.name.en === 'Solution architecture');
-
-    expect(practiceSkillRef('Solution architecture')).toBe(solution?.id);
-    expect(() => practiceSkillRef('Nope')).toThrow('Nope');
   });
 
   it('gives education entries existing skill references', () => {
@@ -137,11 +135,9 @@ describe('fixture dataset', () => {
     }
   });
 
-  it('uses only example.com links outside the technology inventory and its skill copies', () => {
+  it('uses only example.com links outside the skills inventory', () => {
     const urls = collectStrings(
-      documentTypes
-        .filter((type) => type !== 'technology' && type !== 'skill')
-        .map((type) => dataset[type]),
+      documentTypes.filter((type) => type !== 'skill').map((type) => dataset[type]),
     ).filter((value) => /^(?:https?:|mailto:)/.test(value));
 
     expect(urls.length).toBeGreaterThan(10);

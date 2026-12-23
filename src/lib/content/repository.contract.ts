@@ -2,11 +2,10 @@ import { owner } from '@/config/site';
 
 import { createRecordingLogger } from '../../../tests/support/content-logger';
 import { sampleSkills } from '../../../tests/support/skill-documents';
-import { practiceSkillRef, skillRef } from './fixtures/data/skills';
+import { skillRef } from './fixtures/data/skills';
 import { createFixtureDataset, type FixtureDataset } from './fixtures/dataset';
-import { fixtureId, techId } from './fixtures/ids';
+import { fixtureId } from './fixtures/ids';
 import { type ContentLogger } from './log';
-import { skillIdFor } from './migrations/skills';
 import { type ContentRepository } from './repository';
 import { contentLocales, skillCategories } from './schema';
 
@@ -202,8 +201,8 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       expect(entries.every((entry) => Array.isArray(entry.skillIds))).toBe(true);
       expect(entries[0]?.skillIds).toEqual([
         skillRef('SQL'),
-        practiceSkillRef('SOLID'),
-        practiceSkillRef('Solution architecture'),
+        skillRef('SOLID'),
+        skillRef('Solution architecture'),
       ]);
     });
 
@@ -323,25 +322,9 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       expect(ptEngineering.map((skill) => skill.name)).toContain('Microsserviços');
     });
 
-    it('does not let a hidden legacy technology change public reads', async () => {
-      const { repository } = setup((dataset) => {
-        const react = dataset.technology.find((tech) => tech.id === techId('React'));
-
-        if (react) react.visible = false;
-      });
-      const skills = await repository.getSkills('en');
-
-      expect(skills.map((skill) => skill.name)).toContain('React');
-      expect(skills.filter((skill) => skill.inCloud)).toHaveLength(96);
-
-      const [orbit] = await repository.getProjects('en');
-
-      expect(orbit?.skillIds).toHaveLength(5);
-    });
-
     it('drops references to hidden skills', async () => {
-      const react = skillIdFor(techId('React'));
-      const solid = practiceSkillRef('SOLID');
+      const react = skillRef('React');
+      const solid = skillRef('SOLID');
       const { repository, logger } = setup((dataset) => {
         for (const skill of dataset.skill) {
           if (skill.id === react || skill.id === solid) skill.visible = false;

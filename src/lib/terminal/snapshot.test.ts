@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { type AppLocale } from '@/i18n/routing';
 import { createRepository } from '@/lib/content/create-repository';
+import { skillRef } from '@/lib/content/fixtures/data/skills';
 import { createFixtureDataset } from '@/lib/content/fixtures/dataset';
-import { techId } from '@/lib/content/fixtures/ids';
 import { createFixtureSource } from '@/lib/content/fixtures/source';
-import { skillIdFor } from '@/lib/content/migrations/skills';
 
 import { buildSnapshot, type ContentSnapshot } from './snapshot';
 import { fixtureSnapshot, snapshotSourceOf } from './test-utils';
@@ -76,7 +75,7 @@ describe.each(['en', 'pt'] as const)('snapshot (%s)', (locale) => {
   });
 
   it('drops a hidden skill from skills and from project and experience technologies', async () => {
-    const react = skillIdFor(techId('React'));
+    const react = skillRef('React');
     const visibleRepository = createRepository(createFixtureSource(), { warn: () => {} });
     const hiddenName = (await visibleRepository.getSkills(locale)).find(
       (skill) => skill.id === react,

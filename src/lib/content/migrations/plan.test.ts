@@ -1,3 +1,4 @@
+import { legacyStack } from '../../../../tests/support/legacy-stack';
 import { legacyTechIdsFor } from '../../../../tests/support/legacy-tech-links';
 import { createFixtureDataset } from '../fixtures/dataset';
 import { L, meta } from '../fixtures/helpers';
@@ -16,6 +17,7 @@ const NOW = '2026-11-17T12:00:00Z';
 
 function preCopyInput(): SkillCopyInput {
   const dataset = createFixtureDataset();
+  const legacy = legacyStack();
   const owner = (doc: { id: string; skillIds: string[] }): SkillOwnerRef => ({
     id: doc.id,
     rev: 'r1',
@@ -24,8 +26,8 @@ function preCopyInput(): SkillCopyInput {
   });
 
   return {
-    technologies: dataset.technology.map((doc) => documentSchemas.technology.parse(doc)),
-    practices: dataset.practice.map((doc) => documentSchemas.practice.parse(doc)),
+    technologies: legacy.technology,
+    practices: legacy.practice,
     skills: [],
     projects: dataset.project.map((doc) => owner(documentSchemas.project.parse(doc))),
     experience: dataset.experience.map((doc) => owner(documentSchemas.experience.parse(doc))),

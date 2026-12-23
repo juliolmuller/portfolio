@@ -1,6 +1,6 @@
 import { type DocumentInput } from '../../schema';
 import { L, meta } from '../helpers';
-import { practiceSkillRef, skillRef } from './skills';
+import { skillRef } from './skills';
 
 export const experience: Array<DocumentInput<'experience'>> = [
   {
@@ -111,11 +111,7 @@ export const education: Array<DocumentInput<'education'>> = [
     start: '2012',
     end: '2016',
     url: 'https://example.com/university',
-    skillIds: [
-      skillRef('SQL'),
-      practiceSkillRef('SOLID'),
-      practiceSkillRef('Solution architecture'),
-    ],
+    skillIds: [skillRef('SQL'), skillRef('SOLID'), skillRef('Solution architecture')],
     order: 10,
     visible: true,
   },
@@ -126,7 +122,7 @@ export const education: Array<DocumentInput<'education'>> = [
     institution: 'Example Academy',
     end: '2021',
     url: 'https://example.com/academy/architecture',
-    skillIds: [practiceSkillRef('Clean Architecture')],
+    skillIds: [skillRef('Clean Architecture')],
     order: 20,
     visible: true,
   },

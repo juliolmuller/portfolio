@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { type AppLocale } from '@/i18n/routing';
 import { createRepository } from '@/lib/content/create-repository';
+import { skillRef } from '@/lib/content/fixtures/data/skills';
 import { createFixtureDataset } from '@/lib/content/fixtures/dataset';
-import { techId } from '@/lib/content/fixtures/ids';
 import { createFixtureSource } from '@/lib/content/fixtures/source';
-import { skillIdFor } from '@/lib/content/migrations/skills';
 
 import { type Command } from './commands/types';
 import { defaultRegistry, publicCommands } from './registry';
@@ -118,7 +117,7 @@ describe.each(LOCALES)('commands (%s)', (locale) => {
   });
 
   it('skills leaves out a hidden skill', async () => {
-    const react = skillIdFor(techId('React'));
+    const react = skillRef('React');
     const dataset = createFixtureDataset();
 
     for (const skill of dataset.skill) {

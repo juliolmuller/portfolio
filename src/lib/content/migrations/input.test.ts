@@ -1,9 +1,9 @@
+import { createLegacyDataset } from '../../../../tests/support/legacy-stack';
 import { withLegacyTechRefs } from '../../../../tests/support/legacy-tech-links';
 import {
   createMemoryGroqFetch,
   createSanityMemoryDataset,
 } from '../../../../tests/support/sanity-memory';
-import { createFixtureDataset } from '../fixtures/dataset';
 import { type SanityDocument } from '../sanity/documents';
 import { loadSkillCopyInput } from './input';
 import { planSkillCopy } from './plan';
@@ -11,7 +11,7 @@ import { planSkillCopy } from './plan';
 vi.mock('server-only', () => ({}));
 
 function preCopyDocuments(): SanityDocument[] {
-  return withLegacyTechRefs(createSanityMemoryDataset(createFixtureDataset()))
+  return withLegacyTechRefs(createSanityMemoryDataset(createLegacyDataset()))
     .filter((doc) => doc._type !== 'skill')
     .map((doc) => {
       const { skills: _skills, ...rest } = doc as { skills?: unknown } & SanityDocument;

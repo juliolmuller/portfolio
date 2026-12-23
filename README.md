@@ -37,7 +37,7 @@ With no Sanity variables the site runs on fixtures. To try the admin locally set
 | `check:seo`                                     | Crawl of every sitemap URL with JavaScript off, plus admin and API header checks                     |
 | `check:bundle`                                  | First-load and lazy-chunk budgets, admin isolation, server-only secret leaks (after `build`)         |
 | `lhci`                                          | Lighthouse CI on Home, `/projects` and a detail page in both locales                                 |
-| `i18n:check`, `icons:audit`                     | Catalog/fixture parity; every technology resolves to an icon or a deliberate monogram                |
+| `i18n:check`, `icons:audit`                     | Catalog/fixture parity; every skill in the cloud resolves to an icon or a deliberate monogram        |
 | `audit:deps`, `update`                          | `bun audit` at high severity; upgrade everything to latest (keeps ESLint 9 and TypeScript 6.0)       |
 | `admin:hash`                                    | Prints an `ADMIN_PASSWORD_HASH` for a password                                                       |
 | `admin:smoke`                                   | Write-path smoke test against the Sanity `development` dataset (never production)                    |
