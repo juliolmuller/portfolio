@@ -1,17 +1,12 @@
-import {
-  type PracticeDocument,
-  SKILL_LINK_CAPS,
-  type SkillDocument,
-  type TechnologyDocument,
-} from '../schema';
+import { SKILL_LINK_CAPS, type SkillDocument } from '../schema';
 import { slugify } from '../slugify';
+import { type PracticeDocument, type TechnologyDocument } from './legacy';
 import { mapTechIds, practiceToSkill, skillIdFor, technologyToSkill } from './skills';
 
 /**
- * Pure planner for `skills:migrate` (#65, D93); also used by the dashboard
- * check (#68). No I/O: it takes parsed documents and returns what a copy run
- * would write. It never mutates its input and never plans a change to a
- * technology, practice or existing skill.
+ * Pure planner for `skills:migrate` (#65, D93). No I/O: it takes parsed
+ * documents and returns what a copy run would write. It never mutates its input
+ * and never plans a change to a technology, practice or existing skill.
  */
 
 /**

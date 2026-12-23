@@ -23,9 +23,6 @@ export function createFixtureDataset(): FixtureDataset {
     project: projects,
     experience,
     education,
-    // Unregistered in #92; no fixture uses them.
-    technology: [],
-    practice: [],
     skill: skills,
   });
 }

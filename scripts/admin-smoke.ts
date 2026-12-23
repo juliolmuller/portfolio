@@ -1,8 +1,7 @@
 /**
  * Write-path smoke test against a real Sanity dataset (never production):
  * create, update, conflict, flags, reorder, upload, delete a skill through the
- * same service the admin uses, and check that legacy practices refuse writes.
- * Leaves the dataset as it found it.
+ * same service the admin uses. Leaves the dataset as it found it.
  *
  * Bun run admin:smoke.
  */
@@ -104,13 +103,6 @@ try {
   const reordered = await service.reorder('skill', [id, ...all.filter((other) => other !== id)]);
 
   check(reordered.ok, 'reorders');
-
-  const legacy = await service.save('practice', null, { label: { en: label, pt: label } });
-
-  check(!legacy.ok && legacy.kind === 'readonly', 'refuses writes to practices (legacy)');
-
-  // A regression of the rule would have created a real practice: remove it.
-  if (legacy.ok) await store.remove('practice', legacy.id);
 
   const used = (await store.list('skill'))[0];
 

@@ -1,4 +1,4 @@
-import { derivedId } from '../ids';
+import { derivedId, stableId } from '../ids';
 import { type DocumentType } from '../schema';
 
 /**
@@ -15,5 +15,5 @@ export function fixtureId(type: DocumentType, key: string): string {
  * from the id of the document it was copied from.
  */
 export function legacySkillId(type: 'practice' | 'technology', key: string): string {
-  return derivedId('skill', derivedId(type, key));
+  return derivedId('skill', stableId(type, key));
 }

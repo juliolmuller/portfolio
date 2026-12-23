@@ -293,27 +293,6 @@ const converters: Converters = {
       visible: doc.visible ?? true,
     }),
 
-  technology: (doc) =>
-    compact({
-      ...base('technology', doc),
-      name: doc.name,
-      category: doc.category,
-      ...iconFields(doc),
-      brandColor: doc.brandColor,
-      url: doc.url,
-      priority: doc.priority,
-      order: doc.order,
-      visible: doc.visible ?? true,
-    }),
-
-  practice: (doc) =>
-    compact({
-      ...base('practice', doc),
-      label: localeString(doc.label),
-      order: doc.order,
-      visible: doc.visible ?? true,
-    }),
-
   skill: (doc) =>
     compact({
       ...base('skill', doc),

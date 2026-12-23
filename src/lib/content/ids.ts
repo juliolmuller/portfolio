@@ -4,9 +4,10 @@ import { type DocumentType } from './schema';
 
 /**
  * Stable `<type>.<uuid>` id derived from a key (v5-style UUID layout over
- * sha1("<type>:<key>")). Fixtures and skill copies use it (D28, D93).
+ * sha1("<type>:<key>")). Takes any type name; prefer `derivedId`, which only
+ * accepts registered ones.
  */
-export function derivedId(type: DocumentType, key: string): string {
+export function stableId(type: string, key: string): string {
   const hex = createHash('sha1').update(`${type}:${key}`).digest('hex');
   const variant = ((Number.parseInt(hex.slice(16, 18), 16) & 0x3f) | 0x80)
     .toString(16)
@@ -20,4 +21,12 @@ export function derivedId(type: DocumentType, key: string): string {
   ].join('-');
 
   return `${type}.${uuid}`;
+}
+
+/**
+ * `stableId` for a registered document type. Fixtures and skill copies use it
+ * (D28, D93).
+ */
+export function derivedId(type: DocumentType, key: string): string {
+  return stableId(type, key);
 }

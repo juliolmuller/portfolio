@@ -63,16 +63,9 @@ const EDUCATION_FIELDS = /* groq */ `
   "skillIds": skills[]._ref,
   order, visible`;
 
-const TECHNOLOGY_FIELDS = /* groq */ `
-  ${META}, name, category, iconSource, iconSlug,
-  customSvg{ viewBox, paths }, monogram, brandColor, url, priority, order, visible`;
-
 const SKILL_FIELDS = /* groq */ `
   ${META}, name, categories, iconSource, iconSlug,
   customSvg{ viewBox, paths }, monogram, showInCloud, brandColor, url, priority, order, visible`;
-
-const PRACTICE_FIELDS = /* groq */ `
-  ${META}, label, order, visible`;
 
 export const PROFILE_QUERY = /* groq */ `*[_id == "profile"][0]{${PROFILE_FIELDS}
 }`;
@@ -128,8 +121,6 @@ const ADMIN_FIELDS = {
   project: `${PROJECT_SUMMARY}, ${PROJECT_LONG_FORM}`,
   experience: EXPERIENCE_FIELDS,
   education: EDUCATION_FIELDS,
-  technology: TECHNOLOGY_FIELDS,
-  practice: PRACTICE_FIELDS,
   skill: SKILL_FIELDS,
 } as const;
 
@@ -146,10 +137,3 @@ export const adminListQuery = (type: keyof typeof ADMIN_FIELDS): string =>
 
 export const adminGetQuery = (type: keyof typeof ADMIN_FIELDS): string =>
   `*[_type == "${type}" && _id == $id][0]{${ADMIN_FIELDS[type]}\n}`;
-
-/**
- * Raw stored technology links, read only by the skills migration (#65, #88);
- * removed with the technology type (#92/#93).
- */
-export const legacyOwnerLinksQuery = (type: 'experience' | 'project'): string =>
-  `*[_type == "${type}"]{ "id": _id, "rev": _rev, "hasLegacyRefs": defined(technologies), "techIds": technologies[]._ref, "skillIds": skills[]._ref }`;

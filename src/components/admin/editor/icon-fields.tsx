@@ -89,9 +89,8 @@ const SOURCES = [
 ];
 
 /**
- * Icon source, search, custom SVG and a live preview for a technology or a
- * skill. `allowNone` adds a "No icon" choice (skills); `namePath` is the field
- * the monogram preview reads.
+ * Icon source, search, custom SVG and a live preview for a skill. `allowNone`
+ * adds a "No icon" choice; `namePath` is the field the monogram preview reads.
  */
 export function TechIconFields({
   allowNone = false,

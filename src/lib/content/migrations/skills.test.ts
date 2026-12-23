@@ -1,8 +1,9 @@
 import { legacyStack } from '../../../../tests/support/legacy-stack';
 import { createFixtureDataset } from '../fixtures/dataset';
 import { FIXTURE_UPDATED_AT } from '../fixtures/helpers';
-import { derivedId } from '../ids';
-import { documentSchemas, skillSchema } from '../schema';
+import { stableId } from '../ids';
+import { skillSchema } from '../schema';
+import { legacySchemas } from './legacy';
 import {
   mapTechIds,
   PRACTICE_ORDER_OFFSET,
@@ -108,7 +109,7 @@ describe('skill copy mapper', () => {
   });
 
   it('clones a custom svg', () => {
-    const tech = documentSchemas.technology.parse({
+    const tech = legacySchemas.technology.parse({
       ...technologies[0],
       iconSource: 'custom-svg',
       iconSlug: undefined,
@@ -198,7 +199,7 @@ describe('skill copy mapper', () => {
   });
 
   it('maps technology ids in order', () => {
-    const ids = [derivedId('technology', 'TypeScript'), derivedId('technology', 'React')];
+    const ids = [stableId('technology', 'TypeScript'), stableId('technology', 'React')];
     const copy = [...ids];
 
     expect(mapTechIds(ids)).toEqual(ids.map(skillIdFor));

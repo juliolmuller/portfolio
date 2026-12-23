@@ -115,8 +115,8 @@ describe('sanity/studio.ts', () => {
     expect(validate('project', 'slug', { current: 'Orbit Dashboard' })).not.toBe(true);
     expect(validate('featuredLink', 'url', 'http://example.com')).not.toBe(true);
     expect(validate('featuredLink', 'url', 'mailto:hello@example.com')).toBe(true);
-    expect(validate('technology', 'brandColor', 'red')).not.toBe(true);
-    expect(validate('technology', 'brandColor', '#ff0000')).toBe(true);
+    expect(validate('skill', 'brandColor', 'red')).not.toBe(true);
+    expect(validate('skill', 'brandColor', '#ff0000')).toBe(true);
     expect(validate('contact', 'phone', '41 9999-9999')).not.toBe(true);
     expect(validate('experience', 'roles', [])).not.toBe(true);
     expect(validate('project', 'body', { en: 'Fine', pt: '<script>x</script>' })).toMatch(/HTML/);

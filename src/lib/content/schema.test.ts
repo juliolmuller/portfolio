@@ -1,4 +1,3 @@
-import { legacyStack } from '../../../tests/support/legacy-stack';
 import { createFixtureDataset } from './fixtures/dataset';
 import {
   documentSchemas,
@@ -14,14 +13,11 @@ import {
   skillCategories,
   skillSchema,
   slugSchema,
-  techCategories,
-  technologySchema,
 } from './schema';
 
 const dataset = createFixtureDataset();
 const project = dataset.project[0];
 const link = dataset.featuredLink[0];
-const tech = legacyStack().technology[0];
 const profile = dataset.profile[0];
 const job = dataset.experience[0];
 const degree = dataset.education[0];
@@ -261,17 +257,6 @@ describe('content schema', () => {
       expect(result.success && result.data.skillIds).toEqual([]);
     });
   });
-
-  it('needs an icon slug for package icon sources', () => {
-    expect(
-      technologySchema.safeParse({
-        ...tech,
-        iconSource: 'devicon',
-        iconSlug: undefined,
-      }).success,
-    ).toBe(false);
-    expect(technologySchema.safeParse({ ...tech, iconSource: 'custom-svg' }).success).toBe(false);
-  });
 });
 
 describe('skill schema', () => {
@@ -347,9 +332,8 @@ describe('skill schema', () => {
     expect(skillSchema.safeParse({ ...baseSkill, url: 'http://example.com' }).success).toBe(false);
   });
 
-  it('is registered and extends the technology categories', () => {
+  it('is registered', () => {
     expect(documentSchemas.skill).toBe(skillSchema);
     expect(documentTypes).toContain('skill');
-    expect(skillCategories).toEqual([...techCategories, 'engineering']);
   });
 });
