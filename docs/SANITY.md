@@ -53,7 +53,8 @@ The `skill` type is in the schema, previewed by English name and primary categor
 
 1. Redeploy the `default` workspace schema to `development` now.
 2. Redeploy it to `production` at release gate R1.
-3. Add `"skill"` to the webhook `_type` filter (see "Revalidation webhook"). With `skill` in the filter, a skill change revalidates `content:skills`. `bun run content:smoke` now also reads skills; running it against `development` after the schema redeploy is optional but useful.4. R3 (after #87 is deployed): run `skills:migrate --check` and confirm nothing is left to link, since an owner whose `skills` do not mirror its `technologies` loses those links on its next admin save. Then redeploy the schema to `development` and `production`, and run #88's `--unset-legacy-refs`.
+3. Add `"skill"` to the webhook `_type` filter (see "Revalidation webhook"). With `skill` in the filter, a skill change revalidates `content:skills`. `bun run content:smoke` now also reads skills; running it against `development` after the schema redeploy is optional but useful.
+4. R3 (after #87 is deployed): run `skills:migrate --check` and confirm nothing is left to link, since an owner whose `skills` do not mirror its `technologies` loses those links on its next admin save. Then redeploy the schema to `development` and `production`, and run #88's `--unset-legacy-refs`.
 
 #### Skills migration (D93)
 
