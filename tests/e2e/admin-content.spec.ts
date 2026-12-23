@@ -124,8 +124,6 @@ const AREAS = [
   'experience',
   'education',
   'skills',
-  'technologies',
-  'practices',
   'contact',
   'resume',
 ];
@@ -692,41 +690,34 @@ test.describe('singletons and lists', () => {
     await expect(page).toHaveURL(/\/admin\/skills$/);
   });
 
-  test('the Technologies area is read-only and links to Skills', async ({ page }) => {
+  test('the former Technologies and Practices areas are gone', async ({ page, playwright }) => {
+    const paths = ['/admin/technologies', '/admin/technologies/new', '/admin/practices'];
+    const { baseURL } = test.info().project.use;
+    const anonymous = await playwright.request.newContext({ baseURL });
+    const unknown = await (await anonymous.get('/definitely-not-here')).text();
+
+    for (const path of paths) {
+      const response = await anonymous.get(path);
+
+      expect(response.status(), path).toBe(404);
+      expect(await response.text(), path).toBe(unknown);
+    }
+
+    await anonymous.dispose();
     await signIn(page);
-    await page.goto('/admin/technologies');
-    await expect(page.getByRole('link', { name: 'Technologies (legacy)' }).first()).toBeAttached();
-    await expect(page.getByRole('status').filter({ hasText: 'moved to Skills' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^New technology/ })).toHaveCount(0);
-    await expect(page.getByRole('checkbox', { name: /^Visible:/ }).first()).toBeDisabled();
+    await page.goto('/definitely-not-here');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-    await page.getByLabel('Search technologies').fill('TypeScript');
-    await page
-      .getByRole('main')
-      .getByRole('table')
-      .getByRole('link', { name: 'TypeScript' })
-      .first()
-      .click();
-    await hydrated(page);
-    await expect(page.getByRole('status').filter({ hasText: 'moved to Skills' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save and publish' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Delete…' })).toBeDisabled();
-    await expect(page.locator('form input[type=text]').first()).toBeDisabled();
+    const notFound = await page.locator('body').innerText();
 
-    await page.getByRole('status').getByRole('link', { name: 'Skills' }).click();
-    await expect(page).toHaveURL(/\/admin\/skills$/);
+    for (const path of paths) {
+      expect((await page.goto(path))?.status(), path).toBe(404);
+      await expect(page.locator('body'), path).toHaveText(notFound, { useInnerText: true });
+    }
 
-    const response = await page.goto('/admin/technologies/new');
-
-    expect(response?.status()).toBe(404);
-  });
-
-  test('the Practices area is read-only without a New link', async ({ page }) => {
-    await signIn(page);
-    await page.goto('/admin/practices');
-    await expect(page.getByRole('link', { name: 'Practices (legacy)' }).first()).toBeAttached();
-    await expect(page.getByRole('status').filter({ hasText: 'moved to Skills' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^New practice/ })).toHaveCount(0);
+    await page.goto('/admin');
+    await expect(page.getByRole('link', { name: 'Skills' }).first()).toBeAttached();
+    await expect(page.getByRole('link', { name: /Technologies|Practices/ })).toHaveCount(0);
   });
 
   test('a link with a Devicon icon: searched, previewed, flagged when unknown, saved, deleted', async ({

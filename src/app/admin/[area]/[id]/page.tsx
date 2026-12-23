@@ -4,10 +4,8 @@ import { AREA_CONFIG } from '@/components/admin/area-config';
 import { findArea, segmentToId } from '@/components/admin/areas';
 import { DocumentEditor } from '@/components/admin/editor/form';
 import { loadFormOptions, withSkillUsage } from '@/components/admin/form-options';
-import { LegacyNotice } from '@/components/admin/legacy-notice';
 import { requireAdmin } from '@/lib/auth/session';
 import { getAdminStore } from '@/lib/content/admin';
-import { readOnlyReasonFor } from '@/lib/content/admin/service';
 
 export default async function EditPage({
   params,
@@ -33,8 +31,7 @@ export default async function EditPage({
       id={doc.id}
       initial={area.type === 'skill' ? await withSkillUsage(store, doc) : doc}
       rev={doc.rev}
-      readOnlyReason={readOnlyReasonFor(store, area.type)}
-      readOnlyNotice={area.legacy ? <LegacyNotice label={area.label} /> : undefined}
+      readOnlyReason={store.readOnlyReason}
       basePath={`/admin/${slug}`}
       title={`Edit ${config.name(doc) || area.singular}`}
       deleteConfirm={config.name(doc) || doc.id}

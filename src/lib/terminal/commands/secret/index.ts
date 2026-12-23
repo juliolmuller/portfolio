@@ -14,8 +14,6 @@ const AREAS = [
   'experience',
   'education',
   'skills',
-  'technologies',
-  'practices',
   'contact',
   'resume',
 ];

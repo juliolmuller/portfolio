@@ -14,7 +14,12 @@ import {
 } from '../editor/fields';
 import { type FormApi, useForm } from '../editor/form';
 import { TechIconFields } from '../editor/icon-fields';
-import { PROMINENCE_OPTIONS } from './stack';
+
+const PROMINENCE_OPTIONS = [
+  { value: 1, label: '1 · Core (largest)' },
+  { value: 2, label: '2 · Regular' },
+  { value: 3, label: '3 · Occasional (smallest)' },
+];
 
 /**
  * An icon counts once its source has what the schema asks for (a name for
