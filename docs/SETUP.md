@@ -27,7 +27,7 @@ Rules that hold everywhere:
 | Tool    | Version                              | Why                                              |
 | ------- | ------------------------------------ | ------------------------------------------------ |
 | Bun     | 1.4.x (`packageManager: bun@1.4.3`)  | package manager and the runtime for Next.js      |
-| Node.js | 24.11+ and below 25 (`.nvmrc`: `24`) | ESLint, Vitest and Playwright                    |
+| Node.js | 24.11+ and below 25 (`.nvmrc`: `24`) | ESLint, Vitest and Playwright. The Release workflow uses Node 26 (D103) |
 | Git     | any recent version                   | Husky installs a pre-commit hook (`lint-staged`) |
 | OpenSSL | any                                  | generating secrets (`openssl rand`)              |
 
