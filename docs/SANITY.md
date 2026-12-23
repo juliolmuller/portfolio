@@ -102,7 +102,8 @@ bun run skills:migrate --delete-legacy --dataset development --check    # exit 0
 bun run skills:migrate --delete-legacy --dataset production --apply --force
 ```
 
-- `--apply` first writes every document in full to `.cache/legacy-<dataset>-<timestamp>.json` (git-ignored, on your machine only: copy it somewhere safe), then asks you to type the dataset name. Without an interactive terminal, or with any other answer, nothing is deleted.
+- `--apply` first writes every document in full to `.cache/legacy-<dataset>-<timestamp>.json` (git-ignored, on your machine only: copy it somewhere safe), then asks you to type the dataset name. Without an interactive terminal, or with any other answer, nothing is deleted. The same goes if a document changed after the backup: start again.
+- If a run stops halfway, run it again until `--check` passes, and keep every backup file: each one holds only the documents that were left at that moment.
 - It covers drafts and release versions too, and refuses the whole run while any document, draft included, still references a technology or practice (run `--unset-legacy-refs` first, and publish or discard open drafts), or while one has no published skill copy (run `skills:migrate --apply` first; if you had deleted that skill on purpose, delete it again afterwards).
 - There is no restore command. If you ever need a document back, create it from the backup file with `sanity documents create`.
 

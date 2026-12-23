@@ -195,6 +195,42 @@ describe('deleteLegacy', () => {
     expect(documents.filter(isLegacy)).toHaveLength(112);
   });
 
+  it.each([
+    [
+      'a legacy document was edited',
+      (documents: SanityDocument[]): void => {
+        Object.assign(documents.find(isLegacy)!, { _rev: 'r2' });
+      },
+    ],
+    [
+      'a skill copy was deleted',
+      (documents: SanityDocument[]): void => {
+        documents.splice(
+          documents.findIndex((doc) => doc._type === 'skill'),
+          1,
+        );
+      },
+    ],
+  ])('deletes nothing when %s while the confirmation was open', async (_, change) => {
+    const documents = migratedDocuments();
+    const log: string[] = [];
+
+    await expect(
+      deleteLegacy(await planFor(documents), {
+        client: memoryClient(documents, log),
+        fetch: fetcher(documents),
+        backup: () => Promise.resolve(),
+        confirm: () => {
+          change(documents);
+
+          return Promise.resolve(true);
+        },
+      }),
+    ).rejects.toThrow('changed since the backup');
+    expect(log).toEqual([]);
+    expect(documents.filter(isLegacy)).toHaveLength(112);
+  });
+
   it('deletes nothing when the backup fails', async () => {
     const documents = migratedDocuments();
     const log: string[] = [];
@@ -223,7 +259,7 @@ describe('deleteLegacy', () => {
     const plan = await planFor(documents);
     const { log, run } = setup(documents);
 
-    documents.push({ _id: 'technology.new', _type: 'technology' } as SanityDocument);
+    documents.push({ _id: 'technology.new', _rev: 'r1', _type: 'technology' } as SanityDocument);
 
     await expect(run(plan)).rejects.toThrow('changed since they were read');
     expect(log).toEqual([]);

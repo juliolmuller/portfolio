@@ -105,10 +105,17 @@ export interface DeleteLegacySteps {
   fetch: (query: string) => Promise<unknown>;
 }
 
+const exportSchema = z.array(z.looseObject({ _id: z.string(), _rev: z.string() }));
+
+const revisionsOf = (documents: z.infer<typeof exportSchema>): string =>
+  JSON.stringify(documents.map((doc) => [doc._id, doc._rev]));
+
 /**
  * Backup first, then the confirmation, then the deletes. Only documents in the
- * backup are deleted, and only when it holds exactly the planned ones. Returns
- * false, with nothing deleted, when the owner does not confirm.
+ * backup are deleted, and only when it holds exactly the planned ones. The
+ * confirmation can take minutes, so everything is read again after it: an edit
+ * the backup does not hold, or a new refusal, stops the run. Returns false,
+ * with nothing deleted, when the owner does not confirm.
  */
 export async function deleteLegacy(
   plan: LegacyDeletePlan,
@@ -118,9 +125,7 @@ export async function deleteLegacy(
     throw new Error('Legacy documents are still referenced or have no skill copy');
   }
 
-  const documents = z
-    .array(z.looseObject({ _id: z.string() }))
-    .parse(await fetch(legacyExportQuery));
+  const documents = exportSchema.parse(await fetch(legacyExportQuery));
   const ids = documents.map((doc) => doc._id);
   const planned = new Set(plan.remaining.map((item) => item.id));
 
@@ -131,6 +136,13 @@ export async function deleteLegacy(
   await backup(documents);
 
   if (!(await confirm(ids.length))) return false;
+
+  const latest = planDeleteLegacy(await loadLegacyDeleteInput(fetch));
+  const current = exportSchema.parse(await fetch(legacyExportQuery));
+
+  if (!canDeleteLegacy(latest) || revisionsOf(current) !== revisionsOf(documents)) {
+    throw new Error('The dataset changed since the backup. Nothing was deleted: start again.');
+  }
 
   for (let start = 0; start < ids.length; start += BATCH_SIZE) {
     const transaction = client.transaction();
