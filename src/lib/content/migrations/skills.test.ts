@@ -1,5 +1,7 @@
+import { legacyStack } from '../../../../tests/support/legacy-stack';
 import { createFixtureDataset } from '../fixtures/dataset';
-import { techId } from '../fixtures/ids';
+import { FIXTURE_UPDATED_AT } from '../fixtures/helpers';
+import { derivedId } from '../ids';
 import { documentSchemas, skillSchema } from '../schema';
 import {
   mapTechIds,
@@ -12,9 +14,7 @@ import {
 const NOW = '2026-11-17T12:00:00Z';
 const TYPESCRIPT_SKILL_ID = 'skill.99609fbb-7be5-5f16-8d36-abe063d9df76';
 
-const dataset = createFixtureDataset();
-const technologies = dataset.technology.map((doc) => documentSchemas.technology.parse(doc));
-const practices = dataset.practice.map((doc) => documentSchemas.practice.parse(doc));
+const { technology: technologies, practice: practices } = legacyStack();
 const typescript = technologies.find((tech) => tech.name === 'TypeScript')!;
 const practice = practices[0]!;
 
@@ -32,6 +32,17 @@ describe('skill copy mapper', () => {
       expect(skillSchema.parse(skill)).toStrictEqual(skill);
       expect(skill.id).toBe(skillIdFor(source));
     }
+  });
+
+  it('gives the skill fixtures again, so the seed and the migration agree', () => {
+    const copies = [
+      ...technologies.map((tech) => technologyToSkill(tech, FIXTURE_UPDATED_AT)),
+      ...practices.map((item) => practiceToSkill(item, FIXTURE_UPDATED_AT)),
+    ];
+
+    expect(copies.map((skill) => ({ ...skill, rev: 'fixture' }))).toEqual(
+      createFixtureDataset().skill,
+    );
   });
 
   it('derives unique ids that differ from the source ids', () => {
@@ -98,7 +109,7 @@ describe('skill copy mapper', () => {
 
   it('clones a custom svg', () => {
     const tech = documentSchemas.technology.parse({
-      ...dataset.technology[0],
+      ...technologies[0],
       iconSource: 'custom-svg',
       iconSlug: undefined,
       customSvg: { viewBox: '0 0 24 24', paths: ['M0 0L24 24'] },
@@ -187,7 +198,7 @@ describe('skill copy mapper', () => {
   });
 
   it('maps technology ids in order', () => {
-    const ids = [techId('TypeScript'), techId('React')];
+    const ids = [derivedId('technology', 'TypeScript'), derivedId('technology', 'React')];
     const copy = [...ids];
 
     expect(mapTechIds(ids)).toEqual(ids.map(skillIdFor));

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { createLegacyDataset } from '../../../../tests/support/legacy-stack';
 import { createFixtureDataset } from '../fixtures/dataset';
 import { createFixturesAdminStore } from './fixtures-store';
 import { createAdminService, readSkillUsage, sameUsage, skillUsageOf } from './service';
 import { type AdminDoc } from './types';
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- inferred type is the clearest description
-function setup(writable = true) {
-  const dataset = createFixtureDataset();
+function setup(writable = true, dataset = createFixtureDataset()) {
   const store = createFixturesAdminStore(dataset, {
     writable,
     readOnlyReason: 'read-only',
@@ -540,7 +540,7 @@ describe('remove, flags and order', () => {
 
 describe('legacy types', () => {
   it.each(['technology', 'practice'] as const)('refuses every mutation on %s', async (type) => {
-    const { store, service, revalidated, audits } = setup();
+    const { store, service, revalidated, audits } = setup(true, createLegacyDataset());
     const doc = (await store.list(type))[0]!;
     const before = JSON.stringify(await store.list(type));
     const reversed = (await store.list(type)).map((item) => item.id).reverse();
@@ -562,7 +562,7 @@ describe('legacy types', () => {
   });
 
   it('answers readonly for a technology', async () => {
-    const { store, service } = setup();
+    const { store, service } = setup(true, createLegacyDataset());
     const techId = (await store.list('technology'))[0]!.id;
 
     expect(await service.remove('technology', techId)).toEqual({ ok: false, kind: 'readonly' });

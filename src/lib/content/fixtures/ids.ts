@@ -9,4 +9,11 @@ export function fixtureId(type: DocumentType, key: string): string {
   return derivedId(type, key);
 }
 
-export const techId = (name: string): string => fixtureId('technology', name);
+/**
+ * Id of a fixture skill. Skills began as copies of technologies and practices
+ * (D93), so the seed and `skills:migrate` agree only while the id still derives
+ * from the id of the document it was copied from.
+ */
+export function legacySkillId(type: 'practice' | 'technology', key: string): string {
+  return derivedId('skill', derivedId(type, key));
+}

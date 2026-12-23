@@ -76,14 +76,14 @@ describe('fixtures admin store', () => {
       readOnlyReason: 'test',
       writable: true,
     });
-    const [first, second] = (await store.list('practice')).map((doc) => doc.id);
+    const [first, second] = (await store.list('skill')).map((doc) => doc.id);
 
-    if (!first || !second) throw new Error('Expected at least two practices');
+    if (!first || !second) throw new Error('Expected at least two skills');
 
-    await store.patch('practice', first, { order: 999_990 });
-    await store.patch('practice', second, { order: 999_980 });
+    await store.patch('skill', first, { order: 999_990 });
+    await store.patch('skill', second, { order: 999_980 });
 
-    const ids = (await store.list('practice')).map((doc) => doc.id);
+    const ids = (await store.list('skill')).map((doc) => doc.id);
 
     expect(ids.slice(-2)).toEqual([second, first]);
   });

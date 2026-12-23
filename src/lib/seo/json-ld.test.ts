@@ -137,10 +137,8 @@ function knowsAboutOf(person: Person): string[] {
 }
 
 describe('knowsAbout', () => {
-  // The parity checks here and in `projectNode` take their expectations from
-  // the stored legacy fixtures (technologies and practices), not from reads.
   it.each(['en', 'pt'] as const)(
-    'has the same names as the former technologies + practices list (%s)',
+    'lists every visible skill once, in the repository order (%s)',
     async (locale) => {
       const [profile, links, skills] = await Promise.all([
         repository.getProfile(locale),
@@ -150,19 +148,14 @@ describe('knowsAbout', () => {
 
       if (!profile) throw new Error('fixture profile missing');
 
-      const dataset = createFixtureDataset();
-      const legacy = [
-        ...dataset.technology.filter((t) => t.visible).map((t) => t.name),
-        ...dataset.practice.filter((p) => p.visible).map((p) => p.label[locale]),
-      ];
+      const names = createFixtureDataset()
+        .skill.filter((skill) => skill.visible)
+        .map((skill) => skill.name[locale]);
       const knowsAbout = knowsAboutOf(personNode({ locale, profile, links, skills }));
 
-      // Same names; the order is the skills repository order. Ties in `order`
-      // between categories break by id, and skill ids are derived (D93), so
-      // tied entries can sit differently than in the technologies list.
       expect(knowsAbout).toEqual(skills.map((skill) => skill.name));
-      expect([...knowsAbout].sort()).toEqual([...legacy].sort());
-      expect(new Set(legacy).size).toBe(legacy.length);
+      expect([...knowsAbout].sort()).toEqual([...names].sort());
+      expect(new Set(names).size).toBe(names.length);
     },
   );
 

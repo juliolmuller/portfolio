@@ -1,3 +1,4 @@
+import { legacyStack } from '../../../tests/support/legacy-stack';
 import { createFixtureDataset } from './fixtures/dataset';
 import {
   documentSchemas,
@@ -20,7 +21,7 @@ import {
 const dataset = createFixtureDataset();
 const project = dataset.project[0];
 const link = dataset.featuredLink[0];
-const tech = dataset.technology[0];
+const tech = legacyStack().technology[0];
 const profile = dataset.profile[0];
 const job = dataset.experience[0];
 const degree = dataset.education[0];

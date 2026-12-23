@@ -1,6 +1,7 @@
-import { createFixtureDataset } from '@/lib/content/fixtures/dataset';
 import { skillIdFor } from '@/lib/content/migrations/skills';
 import { references, type SanityDocument } from '@/lib/content/sanity/documents';
+
+import { legacyStack } from './legacy-stack';
 
 /**
  * Stand-in for datasets that predate #87: the fixtures no longer carry
@@ -10,9 +11,7 @@ import { references, type SanityDocument } from '@/lib/content/sanity/documents'
 let skillToTech: Map<string, string> | undefined;
 
 function lookup(): Map<string, string> {
-  skillToTech ??= new Map(
-    createFixtureDataset().technology.map((tech) => [skillIdFor(tech.id), tech.id]),
-  );
+  skillToTech ??= new Map(legacyStack().technology.map((tech) => [skillIdFor(tech.id), tech.id]));
 
   return skillToTech;
 }
