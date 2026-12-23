@@ -54,7 +54,7 @@ The `skill` type is in the schema, previewed by English name and primary categor
 1. Redeploy the `default` workspace schema to `development` now.
 2. Redeploy it to `production` at release gate R1.
 3. Add `"skill"` to the webhook `_type` filter (see "Revalidation webhook"). With `skill` in the filter, a skill change revalidates `content:skills`. `bun run content:smoke` now also reads skills; running it against `development` after the schema redeploy is optional but useful.
-4. R3 (after #87 is deployed): run `skills:migrate --check` and confirm nothing is left to link, since an owner whose `skills` do not mirror its `technologies` loses those links on its next admin save. Then redeploy the schema to `development` and `production`, and run #88's `--unset-legacy-refs`.
+4. R3 (after #87 is deployed): run `skills:migrate --check` and confirm nothing is left to link, since an owner whose `skills` do not mirror its `technologies` loses those links on its next admin save. Then redeploy the schema to `development` and `production`, and run `skills:migrate --unset-legacy-refs` on each (see "Unset legacy references (R3)" below).
 
 #### Skills migration (D93)
 
@@ -74,6 +74,20 @@ bun run skills:migrate --dataset production --apply --force
 - Edits to Technologies and Practices after the copy are not carried over (they are frozen between R1 and R2). Drift (a copy that differs from its source) and name collisions are printed but do not fail `--check`, because skills are meant to be edited after the copy. `--check` fails only on missing copies or links, overflow, unresolved links, invalid sources or skipped documents (a document with invalid fields is listed by id and field path and is never copied or linked until it is fixed).
 - A "changed since it was read" error means an owner was edited meanwhile: run the command again.
 - The script does not revalidate. Press "Revalidate all public pages" in the admin dashboard afterwards.
+
+**Unset legacy references (R3).** Once the release with #87 is deployed and `skills:migrate --check` passes, remove the unused `technologies` field from every project and experience entry (#88):
+
+```sh
+bun run skills:migrate --unset-legacy-refs --dataset development            # dry run, writes nothing
+bun run skills:migrate --unset-legacy-refs --dataset development --apply    # writes
+bun run skills:migrate --unset-legacy-refs --dataset development --check    # exit 0 when no owner has the field
+bun run skills:migrate --unset-legacy-refs --dataset production --apply --force
+```
+
+- It touches nothing but that field, on published documents. Publish or discard open Studio drafts first: a draft keeps its own copy of the field and would bring it back when published.
+- An owner that links a technology without linking its skill is refused and left untouched, and the command exits 1. If the link is missing, run `skills:migrate --apply` first; if it was removed on purpose, save the owner in the admin, which drops the field.
+- Each patch checks the revision it read. If an owner was edited meanwhile, its batch (up to 100 documents) is not written: run the command again.
+- No public read uses the field, so there is nothing to revalidate.
 
 ### Migration 2026-11 (D67)
 

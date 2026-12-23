@@ -26,6 +26,10 @@ export const OWNER_SKILL_CAPS = {
 export type SkillOwnerType = keyof typeof OWNER_SKILL_CAPS;
 
 export interface SkillOwnerRef {
+  /**
+   * The stored document still has a `technologies` field, even an empty one.
+   */
+  hasLegacyRefs?: boolean | undefined;
   id: string;
   rev?: string | undefined;
   skillIds: string[];

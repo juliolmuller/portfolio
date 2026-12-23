@@ -4,25 +4,39 @@
  * appends missing references; it never modifies or deletes technologies,
  * practices or existing skills.
  *
- * Bun run skills:migrate --dataset development # dry run (default) bun run
- * skills:migrate --dataset development --apply bun run skills:migrate --dataset
- * development --check # exit 1 if work is left bun run skills:migrate --dataset
- * production --apply --force.
+ * With `--unset-legacy-refs` (#88) it removes the unused `technologies` field
+ * from projects and experience instead, and refuses owners whose skills do not
+ * mirror it.
+ *
+ * Both modes are a dry run by default; `--apply` writes, `--check` exits 1
+ * while work is left, and writing to `production` needs `--force`. Commands and
+ * owner steps: docs/SANITY.md, "Skills migration".
  */
 import { createClient, type SanityClient } from '@sanity/client';
 import { parseArgs } from 'node:util';
 
 import { env } from '@/env';
-import { loadSkillCopyInput, type SkippedDocument } from '@/lib/content/migrations/input';
+import {
+  loadLegacyOwners,
+  loadSkillCopyInput,
+  type SkippedDocument,
+} from '@/lib/content/migrations/input';
+import {
+  isUnsetComplete,
+  type LegacyRefsPlan,
+  planUnsetLegacyRefs,
+  unsetLegacyRefs,
+} from '@/lib/content/migrations/legacy-refs';
 import { isPlanComplete, planSkillCopy, type SkillCopyPlan } from '@/lib/content/migrations/plan';
 import { references, toSanityDocument } from '@/lib/content/sanity/documents';
 
 const { values: args } = parseArgs({
   options: {
-    dataset: { type: 'string' },
-    apply: { type: 'boolean', default: false },
-    check: { type: 'boolean', default: false },
-    force: { type: 'boolean', default: false },
+    'dataset': { type: 'string' },
+    'apply': { type: 'boolean', default: false },
+    'check': { type: 'boolean', default: false },
+    'force': { type: 'boolean', default: false },
+    'unset-legacy-refs': { type: 'boolean', default: false },
   },
 });
 
@@ -74,6 +88,13 @@ function section(title: string, lines: string[]): void {
   for (const line of lines) console.info(`  ${line}`);
 }
 
+function reportSkipped(skipped: SkippedDocument[]): void {
+  section(
+    'Skipped documents (invalid fields)',
+    skipped.map((item) => `${item.type} ${item.id}: ${item.paths.join(', ')}`),
+  );
+}
+
 function report(plan: SkillCopyPlan, skipped: SkippedDocument[]): void {
   const linked = (type: 'experience' | 'project'): number =>
     plan.link.filter((item) => item.type === type).length;
@@ -107,10 +128,7 @@ function report(plan: SkillCopyPlan, skipped: SkippedDocument[]): void {
     'Invalid sources (not copied)',
     plan.invalid.map((item) => `${item.sourceId}: ${item.message}`),
   );
-  section(
-    'Skipped documents (invalid fields)',
-    skipped.map((item) => `${item.type} ${item.id}: ${item.paths.join(', ')}`),
-  );
+  reportSkipped(skipped);
   section(
     'Drift (copy differs from its source; informational)',
     plan.drift.map(
@@ -172,10 +190,65 @@ async function apply(plan: SkillCopyPlan): Promise<boolean> {
   return conflicts === 0;
 }
 
+async function loadUnsetPlan(): Promise<{ plan: LegacyRefsPlan; skipped: SkippedDocument[] }> {
+  const { input, skipped } = await loadLegacyOwners((query) => client.fetch(query));
+
+  return { plan: planUnsetLegacyRefs(input), skipped };
+}
+
+function reportUnset(plan: LegacyRefsPlan, skipped: SkippedDocument[]): void {
+  section(
+    `Unset technologies on ${plan.unset.length} owners`,
+    plan.unset.map((item) => `${item.type} ${item.id}: ${item.links} links`),
+  );
+  section(
+    'Refused (technologies without the matching skill link, left untouched)',
+    plan.refused.map((item) => `${item.type} ${item.id}: missing ${item.missing.join(', ')}`),
+  );
+  reportSkipped(skipped);
+}
+
+async function unsetMain(): Promise<void> {
+  const { plan, skipped } = await loadUnsetPlan();
+
+  reportUnset(plan, skipped);
+
+  if (args.apply) {
+    try {
+      await unsetLegacyRefs(client, plan.unset);
+    } catch (error) {
+      if (isConflict(error)) fail('A document changed since it was read. Run the command again.');
+
+      throw error;
+    }
+  } else if (!args.check) {
+    console.info('\nDry run: nothing written. Re-run with --apply.');
+
+    return;
+  }
+
+  const after = args.apply ? await loadUnsetPlan() : { plan, skipped };
+
+  if (!isUnsetComplete(after.plan) || after.skipped.length > 0) {
+    fail(
+      `Left to do: ${after.plan.unset.length} to unset, ${after.plan.refused.length} refused, ${after.skipped.length} skipped. For a refused owner, run skills:migrate --apply to add the missing links, or save the owner in the admin if they were removed on purpose.`,
+    );
+  }
+
+  console.info('\n✓ No owner stores technology links.');
+}
+
 async function main(): Promise<void> {
   const mode = args.apply ? 'apply' : args.check ? 'check' : 'dry run';
+  const task = args['unset-legacy-refs'] ? 'unset legacy references' : 'copy';
 
-  console.info(`Dataset: ${dataset} · mode: ${mode}`);
+  console.info(`Dataset: ${dataset} · task: ${task} · mode: ${mode}`);
+
+  if (args['unset-legacy-refs']) {
+    await unsetMain();
+
+    return;
+  }
 
   const { input, skipped } = await load();
   const plan = planSkillCopy(input, new Date().toISOString());
