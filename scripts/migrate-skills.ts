@@ -6,7 +6,8 @@
  *
  * With `--unset-legacy-refs` (#88) it removes the unused `technologies` field
  * from projects and experience instead, and refuses owners whose skills do not
- * mirror it, unless `--accept-skills <owner id>` (repeatable) confirms them.
+ * mirror it, unless `--accept-skills <id>@<revision>` (repeatable) confirms
+ * them.
  *
  * Both modes are a dry run by default; `--apply` writes, `--check` exits 1
  * while work is left, and writing to `production` needs `--force`. Commands and
@@ -22,6 +23,7 @@ import {
   type SkippedDocument,
 } from '@/lib/content/migrations/input';
 import {
+  acceptanceFor,
   isUnsetComplete,
   type LegacyRefsPlan,
   planUnsetLegacyRefs,
@@ -208,6 +210,8 @@ async function reportUnset(plan: LegacyRefsPlan, skipped: SkippedDocument[]): Pr
     '*[_type == "skill"]{ "id": _id, "name": name.en }',
   );
   const names = new Map(skills.map((skill) => [skill.id, skill.name]));
+  const describe = (id: string): string =>
+    names.get(id) ?? `${id} (${names.has(id) ? 'name unavailable' : 'no such skill'})`;
 
   section(
     `Unset technologies on ${plan.unset.length} owners`,
@@ -217,9 +221,8 @@ async function reportUnset(plan: LegacyRefsPlan, skipped: SkippedDocument[]): Pr
     'Refused (technologies without the matching skill link, left untouched)',
     plan.refused.map(
       (item) =>
-        `${item.type} ${item.id}: missing ${item.missing
-          .map((id) => names.get(id) ?? `${id} (no such skill)`)
-          .join(', ')}`,
+        `${item.type} ${item.id}: missing ${item.missing.map(describe).join(', ')}\n`
+        + `      to keep its skills as they are: --accept-skills ${acceptanceFor(item)}`,
     ),
   );
   reportSkipped(skipped);
@@ -230,8 +233,10 @@ async function unsetMain(): Promise<void> {
 
   await reportUnset(plan, skipped);
 
-  if (plan.notRefused.length > 0) {
-    fail(`--accept-skills names owners that are not refused: ${plan.notRefused.join(', ')}.`);
+  if (plan.unmatched.length > 0) {
+    fail(
+      `No refused owner matches --accept-skills ${plan.unmatched.join(', ')}: it is already unset, was edited since, or is mistyped. Nothing was written. Start again from a dry run without --accept-skills.`,
+    );
   }
 
   if (args.apply) {
