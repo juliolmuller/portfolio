@@ -55,7 +55,7 @@ The `skill` type is in the schema, previewed by English name and primary categor
 2. Redeploy it to `production` at release gate R1.
 3. Add `"skill"` to the webhook `_type` filter (see "Revalidation webhook"). With `skill` in the filter, a skill change revalidates `content:skills`. `bun run content:smoke` now also reads skills; running it against `development` after the schema redeploy is optional but useful.
 4. R3 (after #87 is deployed): run `skills:migrate --check` and confirm nothing is left to link, since an owner whose `skills` do not mirror its `technologies` loses those links on its next admin save. Then redeploy the schema to `development` and `production`, and run `skills:migrate --unset-legacy-refs` on each (see "Unset legacy references (R3)" below).
-5. After #92, redeploy the schema to both datasets: Studio stops listing Technology and Practice. Documents of those types stay stored, without a schema, until they are deleted (#93). `skills:migrate` does not need the types in the schema.
+5. After #92, redeploy the schema to both datasets: Studio stops listing Technology and Practice. Documents of those types stay stored, without a schema, until you delete them (see "Delete legacy documents (R4)" below). `skills:migrate` does not need the types in the schema.
 
 #### Skills migration (D93)
 
@@ -89,6 +89,19 @@ bun run skills:migrate --unset-legacy-refs --dataset production --apply --force
 - An owner that links a technology without linking its skill is refused and left untouched, and the command exits 1. If the link is missing, run `skills:migrate --apply` first; if it was removed on purpose, save the owner in the admin, which drops the field.
 - Each patch checks the revision it read. If an owner was edited meanwhile, its batch (up to 100 documents) is not written: run the command again.
 - No public read uses the field, so there is nothing to revalidate.
+
+**Delete legacy documents (R4).** Once the release with #91 is deployed and no owner has the field any more, delete the technology and practice documents (#93). This is the only step that deletes data:
+
+```sh
+bun run skills:migrate --delete-legacy --dataset development            # dry run, lists ids and names
+bun run skills:migrate --delete-legacy --dataset development --apply    # backup, confirmation, delete
+bun run skills:migrate --delete-legacy --dataset development --check    # exit 0 when none is left
+bun run skills:migrate --delete-legacy --dataset production --apply --force
+```
+
+- `--apply` first writes every document in full to `.cache/legacy-<dataset>-<timestamp>.json` (git-ignored, on your machine only: copy it somewhere safe), then asks you to type the dataset name. Without an interactive terminal, or with any other answer, nothing is deleted.
+- It covers drafts and release versions too, and refuses the whole run while any document, draft included, still references a technology or practice (run `--unset-legacy-refs` first, and publish or discard open drafts), or while one has no published skill copy (run `skills:migrate --apply` first; if you had deleted that skill on purpose, delete it again afterwards).
+- There is no restore command. If you ever need a document back, create it from the backup file with `sanity documents create`.
 
 ### Migration 2026-11 (D67)
 

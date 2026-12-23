@@ -1,0 +1,144 @@
+import { type SanityClient } from '@sanity/client';
+import { z } from 'zod';
+
+import { type LegacyType, legacyTypes } from './legacy';
+import { skillIdFor } from './skills';
+
+/**
+ * `skills:migrate --delete-legacy` (#93, D93): deletes the technology and
+ * practice documents, after a backup and a typed confirmation. Everything is
+ * refused while any of them is still referenced or has no skill copy.
+ *
+ * Reads need the `raw` perspective: a draft is a document too, and a draft
+ * owner that still links a technology would bring the link back.
+ */
+
+const TYPES = JSON.stringify(legacyTypes);
+const BATCH_SIZE = 100;
+
+export const legacyExportQuery = `*[_type in ${TYPES}] | order(_type asc, _id asc)`;
+
+const legacyDeleteQuery = `{
+  "documents": *[_type in ${TYPES}] | order(_type asc, _id asc){
+    "id": _id, "type": _type, "name": coalesce(name, label.en, ""),
+    "referencedBy": *[references(^._id)]._id
+  },
+  "skillIds": *[_type == "skill"]._id
+}`;
+
+const inputSchema = z.object({
+  documents: z.array(
+    z.object({
+      id: z.string().min(1),
+      type: z.enum(legacyTypes),
+      name: z.string(),
+      referencedBy: z.array(z.string()),
+    }),
+  ),
+  skillIds: z.array(z.string()),
+});
+
+export type LegacyDeleteInput = z.infer<typeof inputSchema>;
+
+interface LegacyItem {
+  id: string;
+  name: string;
+  type: LegacyType;
+}
+
+export interface LegacyDeletePlan {
+  /**
+   * Legacy documents without a published skill copy.
+   */
+  missing: Array<{ skillId: string } & LegacyItem>;
+  referenced: Array<{ referencedBy: string[] } & LegacyItem>;
+  /**
+   * Every legacy document found, drafts included.
+   */
+  remaining: LegacyItem[];
+}
+
+/**
+ * The published id behind a draft or a release version.
+ */
+function publishedId(id: string): string {
+  return id.replace(/^(?:drafts\.|versions\.[^.]+\.)/, '');
+}
+
+export async function loadLegacyDeleteInput(
+  fetch: (query: string) => Promise<unknown>,
+): Promise<LegacyDeleteInput> {
+  return inputSchema.parse(await fetch(legacyDeleteQuery));
+}
+
+export function planDeleteLegacy(input: LegacyDeleteInput): LegacyDeletePlan {
+  const skills = new Set(input.skillIds);
+  const plan: LegacyDeletePlan = { remaining: [], referenced: [], missing: [] };
+
+  for (const { referencedBy, ...item } of input.documents) {
+    const skillId = skillIdFor(publishedId(item.id));
+
+    plan.remaining.push(item);
+
+    if (referencedBy.length > 0) plan.referenced.push({ ...item, referencedBy });
+
+    if (!skills.has(skillId)) plan.missing.push({ ...item, skillId });
+  }
+
+  return plan;
+}
+
+export function canDeleteLegacy(plan: LegacyDeletePlan): boolean {
+  return plan.referenced.length === 0 && plan.missing.length === 0;
+}
+
+export interface DeleteLegacySteps {
+  /**
+   * Stores the full documents; it must reject when they are not safely stored.
+   */
+  backup: (documents: unknown[]) => Promise<void>;
+  client: Pick<SanityClient, 'transaction'>;
+  /**
+   * Resolves to true only when the owner typed the dataset name.
+   */
+  confirm: (count: number) => Promise<boolean>;
+  fetch: (query: string) => Promise<unknown>;
+}
+
+/**
+ * Backup first, then the confirmation, then the deletes. Only documents in the
+ * backup are deleted, and only when it holds exactly the planned ones. Returns
+ * false, with nothing deleted, when the owner does not confirm.
+ */
+export async function deleteLegacy(
+  plan: LegacyDeletePlan,
+  { backup, client, confirm, fetch }: DeleteLegacySteps,
+): Promise<boolean> {
+  if (!canDeleteLegacy(plan)) {
+    throw new Error('Legacy documents are still referenced or have no skill copy');
+  }
+
+  const documents = z
+    .array(z.looseObject({ _id: z.string() }))
+    .parse(await fetch(legacyExportQuery));
+  const ids = documents.map((doc) => doc._id);
+  const planned = new Set(plan.remaining.map((item) => item.id));
+
+  if (ids.length !== planned.size || ids.some((id) => !planned.has(id))) {
+    throw new Error('The legacy documents changed since they were read. Run the command again.');
+  }
+
+  await backup(documents);
+
+  if (!(await confirm(ids.length))) return false;
+
+  for (let start = 0; start < ids.length; start += BATCH_SIZE) {
+    const transaction = client.transaction();
+
+    for (const id of ids.slice(start, start + BATCH_SIZE)) transaction.delete(id);
+
+    await transaction.commit({ tag: 'skills.migrate', visibility: 'sync' });
+  }
+
+  return true;
+}

@@ -1,0 +1,231 @@
+import { type SanityClient } from '@sanity/client';
+
+import { legacySanityDocuments } from '../../../../tests/support/legacy-stack';
+import { withLegacyTechRefs } from '../../../../tests/support/legacy-tech-links';
+import {
+  createMemoryGroqFetch,
+  createSanityMemoryDataset,
+} from '../../../../tests/support/sanity-memory';
+import { createFixtureDataset } from '../fixtures/dataset';
+import { type SanityDocument } from '../sanity/documents';
+import {
+  canDeleteLegacy,
+  deleteLegacy,
+  type LegacyDeletePlan,
+  loadLegacyDeleteInput,
+  planDeleteLegacy,
+} from './delete-legacy';
+import { skillIdFor } from './skills';
+
+const isLegacy = (doc: SanityDocument): boolean =>
+  ['practice', 'technology'].includes(doc._type as string);
+
+/**
+ * A dataset after the copy and `--unset-legacy-refs`: legacy documents remain,
+ * unreferenced.
+ */
+function migratedDocuments(): SanityDocument[] {
+  return [...createSanityMemoryDataset(createFixtureDataset()), ...legacySanityDocuments()];
+}
+
+/**
+ * Reads the live array, so a second plan sees what a delete left.
+ */
+function fetcher(documents: SanityDocument[]): (query: string) => Promise<unknown> {
+  return (query) => createMemoryGroqFetch(documents)(query, {}, []);
+}
+
+async function planFor(documents: SanityDocument[]): Promise<LegacyDeletePlan> {
+  return planDeleteLegacy(await loadLegacyDeleteInput(fetcher(documents)));
+}
+
+function memoryClient(
+  documents: SanityDocument[],
+  log: string[],
+): Pick<SanityClient, 'transaction'> {
+  return {
+    transaction: () => {
+      const ids: string[] = [];
+
+      return {
+        delete: (id: string): number => ids.push(id),
+        commit: (): Promise<void> => {
+          log.push(`delete ${ids.length}`);
+          for (const id of ids) {
+            documents.splice(
+              documents.findIndex((doc) => doc._id === id),
+              1,
+            );
+          }
+
+          return Promise.resolve();
+        },
+      };
+    },
+  } as never;
+}
+
+interface Run {
+  backups: unknown[][];
+  log: string[];
+  run: (plan: LegacyDeletePlan, answer?: boolean) => Promise<boolean>;
+}
+
+function setup(documents: SanityDocument[]): Run {
+  const log: string[] = [];
+  const backups: unknown[][] = [];
+
+  return {
+    log,
+    backups,
+    run: (plan, answer = true) =>
+      deleteLegacy(plan, {
+        client: memoryClient(documents, log),
+        fetch: fetcher(documents),
+        backup: (docs) => {
+          log.push(`backup ${docs.length}`);
+          backups.push(structuredClone(docs));
+
+          return Promise.resolve();
+        },
+        confirm: (count) => {
+          log.push(`confirm ${count}`);
+
+          return Promise.resolve(answer);
+        },
+      }),
+  };
+}
+
+describe('planDeleteLegacy', () => {
+  it('lists every legacy document once they are copied and unreferenced', async () => {
+    const plan = await planFor(migratedDocuments());
+
+    expect(plan.remaining).toHaveLength(112);
+    expect(plan.remaining).toContainEqual(
+      expect.objectContaining({ type: 'technology', name: 'TypeScript' }),
+    );
+    expect(plan.remaining).toContainEqual(
+      expect.objectContaining({ type: 'practice', name: 'SOLID' }),
+    );
+    expect(canDeleteLegacy(plan)).toBe(true);
+  });
+
+  it('refuses while an owner still links a technology, and names the owner', async () => {
+    const documents = withLegacyTechRefs(migratedDocuments());
+    const owner = documents.find((doc) => doc._type === 'project')! as {
+      technologies: Array<{ _ref: string }>;
+    } & SanityDocument;
+    const plan = await planFor(documents);
+    const target = plan.referenced.find((item) => item.id === owner.technologies[0]!._ref);
+
+    expect(target?.referencedBy).toContain(owner._id);
+    expect(canDeleteLegacy(plan)).toBe(false);
+  });
+
+  it('counts a link held only by a draft', async () => {
+    const [technology] = legacySanityDocuments();
+    const plan = await planFor([
+      ...migratedDocuments(),
+      {
+        _id: 'drafts.project.x',
+        _type: 'project',
+        technologies: [{ _type: 'reference', _key: 'k', _ref: technology!._id }],
+      } as SanityDocument,
+    ]);
+
+    expect(plan.referenced).toEqual([
+      expect.objectContaining({ id: technology!._id, referencedBy: ['drafts.project.x'] }),
+    ]);
+  });
+
+  it('refuses while a legacy document has no skill copy', async () => {
+    const [technology] = legacySanityDocuments();
+    const skillId = skillIdFor(technology!._id);
+    const plan = await planFor(migratedDocuments().filter((doc) => doc._id !== skillId));
+
+    expect(plan.missing).toEqual([expect.objectContaining({ id: technology!._id, skillId })]);
+    expect(canDeleteLegacy(plan)).toBe(false);
+  });
+
+  it('does not take a draft skill for a copy', async () => {
+    const [technology] = legacySanityDocuments();
+    const skillId = skillIdFor(technology!._id);
+    const documents = migratedDocuments().map((doc) =>
+      doc._id === skillId ? { ...doc, _id: `drafts.${skillId}` } : doc,
+    ) as SanityDocument[];
+
+    expect((await planFor(documents)).missing).toHaveLength(1);
+  });
+
+  it.each(['drafts.', 'versions.r1.'])(
+    'matches a %s document to the copy of its published id',
+    async (prefix) => {
+      const [technology] = legacySanityDocuments();
+      const plan = await planFor([
+        ...migratedDocuments(),
+        { ...technology!, _id: `${prefix}${technology!._id}` },
+      ]);
+
+      expect(plan.remaining).toHaveLength(113);
+      expect(canDeleteLegacy(plan)).toBe(true);
+    },
+  );
+});
+
+describe('deleteLegacy', () => {
+  it('backs up, asks, then deletes only the legacy documents', async () => {
+    const documents = migratedDocuments();
+    const before = structuredClone(documents);
+    const { backups, log, run } = setup(documents);
+
+    expect(await run(await planFor(documents))).toBe(true);
+    expect(log).toEqual(['backup 112', 'confirm 112', 'delete 100', 'delete 12']);
+    expect(documents).toEqual(before.filter((doc) => !isLegacy(doc)));
+    expect(new Set(backups[0])).toEqual(new Set(before.filter(isLegacy)));
+    expect((await planFor(documents)).remaining).toEqual([]);
+  });
+
+  it('deletes nothing without the confirmation', async () => {
+    const documents = migratedDocuments();
+    const { log, run } = setup(documents);
+
+    expect(await run(await planFor(documents), false)).toBe(false);
+    expect(log).toEqual(['backup 112', 'confirm 112']);
+    expect(documents.filter(isLegacy)).toHaveLength(112);
+  });
+
+  it('deletes nothing when the backup fails', async () => {
+    const documents = migratedDocuments();
+    const log: string[] = [];
+
+    await expect(
+      deleteLegacy(await planFor(documents), {
+        client: memoryClient(documents, log),
+        fetch: fetcher(documents),
+        backup: () => Promise.reject(new Error('disk full')),
+        confirm: () => Promise.resolve(true),
+      }),
+    ).rejects.toThrow('disk full');
+    expect(log).toEqual([]);
+  });
+
+  it('refuses a plan with references or missing copies before the backup', async () => {
+    const documents = withLegacyTechRefs(migratedDocuments());
+    const { log, run } = setup(documents);
+
+    await expect(run(await planFor(documents))).rejects.toThrow('still referenced');
+    expect(log).toEqual([]);
+  });
+
+  it('refuses when a legacy document appeared after the plan', async () => {
+    const documents = migratedDocuments();
+    const plan = await planFor(documents);
+    const { log, run } = setup(documents);
+
+    documents.push({ _id: 'technology.new', _type: 'technology' } as SanityDocument);
+
+    await expect(run(plan)).rejects.toThrow('changed since they were read');
+    expect(log).toEqual([]);
+  });
+});

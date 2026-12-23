@@ -8,14 +8,28 @@
  * from projects and experience instead, and refuses owners whose skills do not
  * mirror it.
  *
- * Both modes are a dry run by default; `--apply` writes, `--check` exits 1
- * while work is left, and writing to `production` needs `--force`. Commands and
- * owner steps: docs/SANITY.md, "Skills migration".
+ * With `--delete-legacy` (#93) it deletes the technology and practice
+ * documents, drafts included. `--apply` first writes them to
+ * `.cache/legacy-<dataset>-<timestamp>.json`, then asks for the dataset name.
+ *
+ * Every mode is a dry run by default; `--apply` writes, `--check` exits 1 while
+ * work is left, and writing to `production` needs `--force`. Commands and owner
+ * steps: docs/SANITY.md, "Skills migration".
  */
 import { createClient, type SanityClient } from '@sanity/client';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 
 import { env } from '@/env';
+import {
+  canDeleteLegacy,
+  deleteLegacy,
+  type LegacyDeletePlan,
+  loadLegacyDeleteInput,
+  planDeleteLegacy,
+} from '@/lib/content/migrations/delete-legacy';
 import {
   loadLegacyOwners,
   loadSkillCopyInput,
@@ -36,6 +50,7 @@ const { values: args } = parseArgs({
     'apply': { type: 'boolean', default: false },
     'check': { type: 'boolean', default: false },
     'force': { type: 'boolean', default: false },
+    'delete-legacy': { type: 'boolean', default: false },
     'unset-legacy-refs': { type: 'boolean', default: false },
   },
 });
@@ -52,6 +67,10 @@ const token = args.apply
   : (env.SANITY_READ_TOKEN ?? env.SANITY_WRITE_TOKEN);
 
 if (args.apply && args.check) fail('--apply and --check cannot be combined.');
+
+if (args['unset-legacy-refs'] && args['delete-legacy']) {
+  fail('--unset-legacy-refs and --delete-legacy cannot be combined.');
+}
 
 if (!env.SANITY_PROJECT_ID) fail('SANITY_PROJECT_ID is not set.');
 
@@ -238,14 +257,113 @@ async function unsetMain(): Promise<void> {
   console.info('\n✓ No owner stores technology links.');
 }
 
+// Drafts count here: they can hold a link or be a legacy document themselves.
+const rawClient = client.withConfig({ perspective: 'raw' });
+const fetchRaw = (query: string): Promise<unknown> => rawClient.fetch(query);
+
+async function loadDeletePlan(): Promise<LegacyDeletePlan> {
+  return planDeleteLegacy(await loadLegacyDeleteInput(fetchRaw));
+}
+
+function reportDelete(plan: LegacyDeletePlan): void {
+  section(
+    `Delete ${plan.remaining.length} documents`,
+    plan.remaining.map((item) => `${item.type} ${item.id}: ${item.name}`),
+  );
+  section(
+    'Refused: still referenced (publish or discard drafts, then run --unset-legacy-refs --apply)',
+    plan.referenced.map((item) => `${item.type} ${item.id}: ${item.referencedBy.join(', ')}`),
+  );
+  section(
+    'Refused: no skill copy (run skills:migrate --apply)',
+    plan.missing.map((item) => `${item.type} ${item.id}: missing ${item.skillId}`),
+  );
+}
+
+async function backupLegacy(documents: unknown[]): Promise<void> {
+  const directory = path.resolve(import.meta.dirname, '../.cache');
+  const stamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
+  const file = path.join(directory, `legacy-${dataset}-${stamp}.json`);
+  const content = `${JSON.stringify(documents, null, 2)}\n`;
+
+  await mkdir(directory, { recursive: true });
+  await writeFile(file, content, { flag: 'wx' });
+
+  if ((await readFile(file, 'utf8')) !== content) fail(`The backup ${file} is incomplete.`);
+
+  console.info(`\nBackup: ${documents.length} documents in ${file}`);
+}
+
+async function confirmDelete(count: number): Promise<boolean> {
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await prompt.question(
+    `Delete ${count} documents from "${dataset}"? Type the dataset name to confirm: `,
+  );
+
+  prompt.close();
+
+  return answer.trim() === dataset;
+}
+
+async function deleteMain(): Promise<void> {
+  const plan = await loadDeletePlan();
+
+  reportDelete(plan);
+
+  if (plan.remaining.length === 0) {
+    console.info('\n✓ No technology or practice documents.');
+
+    return;
+  }
+
+  if (args.check) fail(`${plan.remaining.length} technology and practice documents remain.`);
+
+  if (!canDeleteLegacy(plan)) fail('Nothing deleted: fix the refused documents first.');
+
+  if (!args.apply) {
+    console.info('\nDry run: nothing deleted. Re-run with --apply.');
+
+    return;
+  }
+
+  if (!process.stdin.isTTY) fail('--delete-legacy --apply needs an interactive terminal.');
+
+  const deleted = await deleteLegacy(plan, {
+    client: rawClient,
+    fetch: fetchRaw,
+    backup: backupLegacy,
+    confirm: confirmDelete,
+  });
+
+  if (!deleted) fail('Aborted: nothing deleted.');
+
+  const after = await loadDeletePlan();
+
+  if (after.remaining.length > 0) {
+    fail(`${after.remaining.length} technology and practice documents remain.`);
+  }
+
+  console.info(`\n✓ Deleted ${plan.remaining.length} technology and practice documents.`);
+}
+
 async function main(): Promise<void> {
   const mode = args.apply ? 'apply' : args.check ? 'check' : 'dry run';
-  const task = args['unset-legacy-refs'] ? 'unset legacy references' : 'copy';
+  const task = args['delete-legacy']
+    ? 'delete legacy documents'
+    : args['unset-legacy-refs']
+      ? 'unset legacy references'
+      : 'copy';
 
   console.info(`Dataset: ${dataset} · task: ${task} · mode: ${mode}`);
 
   if (args['unset-legacy-refs']) {
     await unsetMain();
+
+    return;
+  }
+
+  if (args['delete-legacy']) {
+    await deleteMain();
 
     return;
   }
