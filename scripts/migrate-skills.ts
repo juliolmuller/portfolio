@@ -309,7 +309,15 @@ function reportDelete(plan: LegacyDeletePlan): void {
   );
   section(
     'Refused: no skill copy (run skills:migrate --apply)',
-    plan.missing.map((item) => `${item.type} ${item.id}: missing ${item.skillId}`),
+    plan.missing
+      .filter((item) => item.published)
+      .map((item) => `${item.type} ${item.id}: missing ${item.skillId}`),
+  );
+  section(
+    'Refused: never published, so it cannot be copied (publish it and run skills:migrate --apply, or keep its content elsewhere and discard it)',
+    plan.missing
+      .filter((item) => !item.published)
+      .map((item) => `${item.type} ${item.id}: ${item.name}`),
   );
 }
 
@@ -320,7 +328,8 @@ async function backupLegacy(documents: unknown[]): Promise<void> {
   const content = `${JSON.stringify(documents, null, 2)}\n`;
 
   await mkdir(directory, { recursive: true });
-  await writeFile(file, content, { flag: 'wx' });
+  // It can hold unpublished content of a private dataset: owner access only.
+  await writeFile(file, content, { flag: 'wx', mode: 0o600 });
 
   if ((await readFile(file, 'utf8')) !== content) fail(`The backup ${file} is incomplete.`);
 
@@ -336,6 +345,13 @@ async function confirmDelete(count: number): Promise<boolean> {
   prompt.close();
 
   return answer.trim() === dataset;
+}
+
+/**
+ * A guard of `deleteLegacy` failed: a stale revision or a missing document.
+ */
+function isGuardError(error: unknown): boolean {
+  return isConflict(error) || (error as { statusCode?: number } | null)?.statusCode === 404;
 }
 
 async function deleteMain(): Promise<void> {
@@ -361,12 +377,24 @@ async function deleteMain(): Promise<void> {
 
   if (!process.stdin.isTTY) fail('--delete-legacy --apply needs an interactive terminal.');
 
-  const deleted = await deleteLegacy(plan, {
-    client: rawClient,
-    fetch: fetchRaw,
-    backup: backupLegacy,
-    confirm: confirmDelete,
-  });
+  let deleted: boolean;
+
+  try {
+    deleted = await deleteLegacy(plan, {
+      client: rawClient,
+      fetch: fetchRaw,
+      backup: backupLegacy,
+      confirm: confirmDelete,
+    });
+  } catch (error) {
+    if (isGuardError(error)) {
+      fail(
+        'A technology, a practice or a skill copy changed during the delete. Its batch was not deleted, earlier ones were. Keep the backup and run the command again.',
+      );
+    }
+
+    throw error;
+  }
 
   if (!deleted) fail('Aborted: nothing deleted.');
 

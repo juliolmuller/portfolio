@@ -39,26 +39,49 @@ async function planFor(documents: SanityDocument[]): Promise<LegacyDeletePlan> {
   return planDeleteLegacy(await loadLegacyDeleteInput(fetcher(documents)));
 }
 
+/**
+ * Like Sanity, a commit is atomic, and it is rejected when a patched document
+ * is missing or has another revision. Deleting an unknown id throws, so a wrong
+ * target cannot pass. `beforeCommit` plays another client writing in between.
+ */
 function memoryClient(
   documents: SanityDocument[],
   log: string[],
+  beforeCommit?: (commit: number) => void,
 ): Pick<SanityClient, 'transaction'> {
+  let commits = 0;
+
   return {
     transaction: () => {
       const ids: string[] = [];
+      const guards: Array<{ id: string; ifRevisionID?: string }> = [];
 
       return {
         delete: (id: string): number => ids.push(id),
-        commit: (): Promise<void> => {
-          log.push(`delete ${ids.length}`);
-          for (const id of ids) {
-            documents.splice(
-              documents.findIndex((doc) => doc._id === id),
-              1,
-            );
+        patch: (id: string, { ifRevisionID }: { ifRevisionID?: string }): number =>
+          guards.push({ id, ifRevisionID }),
+        commit: async (): Promise<void> => {
+          await Promise.resolve();
+          commits += 1;
+          beforeCommit?.(commits);
+
+          for (const { id, ifRevisionID } of guards) {
+            const found = documents.find((doc) => doc._id === id);
+
+            if (!found || (ifRevisionID && found._rev !== ifRevisionID)) {
+              throw Object.assign(new Error(`rejected by ${id}`), { statusCode: 409 });
+            }
           }
 
-          return Promise.resolve();
+          for (const id of ids) {
+            const index = documents.findIndex((doc) => doc._id === id);
+
+            if (index === -1) throw new Error(`${id} does not exist`);
+
+            documents.splice(index, 1);
+          }
+
+          log.push(`delete ${ids.length}`);
         },
       };
     },
@@ -144,9 +167,23 @@ describe('planDeleteLegacy', () => {
     const skillId = skillIdFor(technology!._id);
     const plan = await planFor(migratedDocuments().filter((doc) => doc._id !== skillId));
 
-    expect(plan.missing).toEqual([expect.objectContaining({ id: technology!._id, skillId })]);
+    expect(plan.missing).toEqual([
+      expect.objectContaining({ id: technology!._id, skillId, published: true }),
+    ]);
     expect(canDeleteLegacy(plan)).toBe(false);
   });
+
+  it.each(['drafts.', 'versions.r1.'])(
+    'tells a never published %s document from one the copy can fix',
+    async (prefix) => {
+      const [technology] = legacySanityDocuments();
+      const id = `${prefix}technology.unpublished`;
+      const plan = await planFor([...migratedDocuments(), { ...technology!, _id: id }]);
+
+      expect(plan.missing).toEqual([expect.objectContaining({ id, published: false })]);
+      expect(canDeleteLegacy(plan)).toBe(false);
+    },
+  );
 
   it('does not take a draft skill for a copy', async () => {
     const [technology] = legacySanityDocuments();
@@ -229,6 +266,42 @@ describe('deleteLegacy', () => {
     ).rejects.toThrow('changed since the backup');
     expect(log).toEqual([]);
     expect(documents.filter(isLegacy)).toHaveLength(112);
+  });
+
+  it.each([
+    [
+      'a legacy document was edited',
+      (documents: SanityDocument[]): void => {
+        Object.assign(documents.findLast(isLegacy)!, { _rev: 'r2' });
+      },
+    ],
+    [
+      'a skill copy was deleted',
+      (documents: SanityDocument[]): void => {
+        const skillId = skillIdFor(documents.findLast(isLegacy)!._id);
+
+        documents.splice(
+          documents.findIndex((doc) => doc._id === skillId),
+          1,
+        );
+      },
+    ],
+  ])('rejects the batch when %s after the last read', async (_, change) => {
+    const documents = migratedDocuments();
+    const log: string[] = [];
+
+    await expect(
+      deleteLegacy(await planFor(documents), {
+        fetch: fetcher(documents),
+        backup: () => Promise.resolve(),
+        confirm: () => Promise.resolve(true),
+        client: memoryClient(documents, log, (commit) => {
+          if (commit === 2) change(documents);
+        }),
+      }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    expect(log).toEqual(['delete 100']);
+    expect(documents.filter(isLegacy)).toHaveLength(12);
   });
 
   it('deletes nothing when the backup fails', async () => {

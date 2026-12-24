@@ -48,9 +48,10 @@ interface LegacyItem {
 
 export interface LegacyDeletePlan {
   /**
-   * Legacy documents without a published skill copy.
+   * Legacy documents without a published skill copy. The copy reads published
+   * documents only, so it cannot fix one that is not `published`.
    */
-  missing: Array<{ skillId: string } & LegacyItem>;
+  missing: Array<{ published: boolean; skillId: string } & LegacyItem>;
   referenced: Array<{ referencedBy: string[] } & LegacyItem>;
   /**
    * Every legacy document found, drafts included.
@@ -73,16 +74,20 @@ export async function loadLegacyDeleteInput(
 
 export function planDeleteLegacy(input: LegacyDeleteInput): LegacyDeletePlan {
   const skills = new Set(input.skillIds);
+  const ids = new Set(input.documents.map((item) => item.id));
   const plan: LegacyDeletePlan = { remaining: [], referenced: [], missing: [] };
 
   for (const { referencedBy, ...item } of input.documents) {
-    const skillId = skillIdFor(publishedId(item.id));
+    const sourceId = publishedId(item.id);
+    const skillId = skillIdFor(sourceId);
 
     plan.remaining.push(item);
 
     if (referencedBy.length > 0) plan.referenced.push({ ...item, referencedBy });
 
-    if (!skills.has(skillId)) plan.missing.push({ ...item, skillId });
+    if (!skills.has(skillId)) {
+      plan.missing.push({ ...item, skillId, published: ids.has(sourceId) });
+    }
   }
 
   return plan;
@@ -114,8 +119,9 @@ const revisionsOf = (documents: z.infer<typeof exportSchema>): string =>
  * Backup first, then the confirmation, then the deletes. Only documents in the
  * backup are deleted, and only when it holds exactly the planned ones. The
  * confirmation can take minutes, so everything is read again after it: an edit
- * the backup does not hold, or a new refusal, stops the run. Returns false,
- * with nothing deleted, when the owner does not confirm.
+ * the backup does not hold, or a new refusal, stops the run. Each batch then
+ * checks both again as it commits. Returns false, with nothing deleted, when
+ * the owner does not confirm.
  */
 export async function deleteLegacy(
   plan: LegacyDeletePlan,
@@ -144,10 +150,22 @@ export async function deleteLegacy(
     throw new Error('The dataset changed since the backup. Nothing was deleted: start again.');
   }
 
-  for (let start = 0; start < ids.length; start += BATCH_SIZE) {
+  for (let start = 0; start < documents.length; start += BATCH_SIZE) {
+    const batch = documents.slice(start, start + BATCH_SIZE);
     const transaction = client.transaction();
 
-    for (const id of ids.slice(start, start + BATCH_SIZE)) transaction.delete(id);
+    // A delete takes no conditions, but a patch fails when its document is gone
+    // or has another revision, and that rejects the whole batch. These patches
+    // change no field: the first ones keep the skill copies, the others the
+    // backed-up revisions.
+    for (const skillId of new Set(batch.map((doc) => skillIdFor(publishedId(doc._id))))) {
+      transaction.patch(skillId, { unset: ['deletedMarker'] });
+    }
+
+    for (const { _id, _rev } of batch) {
+      transaction.patch(_id, { ifRevisionID: _rev, unset: ['deletedMarker'] });
+      transaction.delete(_id);
+    }
 
     await transaction.commit({ tag: 'skills.migrate', visibility: 'sync' });
   }
