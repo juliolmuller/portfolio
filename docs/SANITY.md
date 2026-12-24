@@ -47,19 +47,32 @@ SANITY_WRITE_TOKEN=…
 2. `bun run sanity:schema` prints the declaration;
 3. deploy it to `development` and `production` with Sanity's MCP `deploy_schema` (workspace `default`), or wire `schemaTypes` into a Studio and run `sanity schema deploy`.
 
-### Skills (D93, epic #54)
+### Skills (D93)
 
-The `skill` type is in the schema, previewed by English name and primary category. The public reader `getSkills` (tag `content:skills`) exists (#57) and feeds the Stack section (#74); the admin has a Skills area (#66). Fixtures hold 112 skills (96 with a logo, 16 for engineering; `fixtures/data/skills.ts`) and, since #89, no technology or practice documents. The skill ids still derive from the former technology and practice ids, so they match the ones `skills:migrate` writes, and a test fails if they change; re-seed `development` (`bun run sanity:seed --dataset development`; `--reset` is only needed when ids change, or to drop the technology and practice documents of an older seed) or run `skills:migrate` there (see "Skills migration" below), since both write the same ids. Until then `content:smoke` against `development` reports a `getSkills` difference. Projects, experience entries and education entries store `skills` (strong references to `skill`, #60, #61; a few technology and practice references on education, #62); the public repository returns them as `skillIds` (visible skills only, #63); the resume experience chips (#76) and the project page, which also ranks related projects by them (#79), render them, and the admin checks on every save that each one exists (`Unknown skill` on `skillIds.<n>`; #64). Projects and experience store only `skills`: since #87 the `technologies` field is no longer written, and every admin save of an owner removes it; unsaved owners keep it until #88. The Studio no longer declares the field, so documents that still hold it show an "unknown field" notice until #88; this is harmless, but do not use Studio's "remove field" on production unless the owner's skills already mirror it. Fixtures no longer carry technology links, so re-seeding `development` writes owners without the field. `AdminService.remove` refuses to delete a skill that a project, an experience entry or an education entry still links (the Sanity store's `references()` reports them all; the fixtures store scans the three types, #64). Redeploy the schema to each dataset so the Studio shows the new field (the admin writes it either way), and re-seed `development` so fixture projects, experience and education get `skills`. Until then `content:smoke` may report a difference in admin reads of projects, experience and education, and in `skillIds` from `getProjects`, `getProject`, `getExperience` and `getEducation`. Owner steps:
+Projects, experience and education entries store `skills`, strong references to `skill` documents; the repository returns them as `skillIds` (visible skills only) and the admin checks on every save that each one exists. `AdminService.remove` refuses to delete a skill that any of the three still links. Fixtures hold 112 skills (96 with a logo, 16 for engineering; `fixtures/data/skills.ts`). Their ids match the ones `skills:migrate` writes, and a test fails if they change.
 
-1. Redeploy the `default` workspace schema to `development` now.
-2. Redeploy it to `production` at release gate R1.
-3. Add `"skill"` to the webhook `_type` filter (see "Revalidation webhook"). With `skill` in the filter, a skill change revalidates `content:skills`. `bun run content:smoke` now also reads skills; running it against `development` after the schema redeploy is optional but useful.
-4. R3 (after #87 is deployed): run `skills:migrate --check` and confirm nothing is left to link, since an owner whose `skills` do not mirror its `technologies` loses those links on its next admin save. Then redeploy the schema to `development` and `production`, and run `skills:migrate --unset-legacy-refs` on each (see "Unset legacy references (R3)" below).
-5. After #92, first run `skills:migrate --check` on each dataset and fix any invalid technology or practice it lists, while Studio can still edit them. Then redeploy the schema to both datasets: Studio stops listing Technology and Practice. Documents of those types stay stored, without a schema, until you delete them (see "Delete legacy documents (R4)" below). `skills:migrate` does not need the types in the schema.
+Skills replaced two document types, `technology` and `practice`. The app no longer knows them, but a dataset created before the change still holds them until you run the steps below.
+
+#### Release to a dataset with technologies and practices
+
+Do this once per dataset, in this order. For `production`, do steps 1 to 7 in one sitting: the old app does not know `skills` and drops the field when it saves a project or an experience entry, so do not edit content between steps 4 and 6.
+
+1. Publish or discard every open Studio draft of a project or experience entry. The script writes published documents, and publishing an older draft later would drop the new links.
+2. Run `skills:migrate --check` and fix every invalid technology or practice it lists; "Skills migration" below says which Studio can still edit them. Missing copies and links are expected at this point.
+3. Deploy the `default` workspace schema to the dataset (see above). Studio then lists Skill and stops listing Technology and Practice. Add `"skill"` to the webhook `_type` filter.
+4. Copy: run `skills:migrate` as a dry run, then with `--apply`, then with `--check`. Go on only when the check passes.
+5. Promote the release (`next` into `main` for production) and wait for the deployment.
+6. Press **Revalidate all public pages** in the admin dashboard, then check the home page, a project page and `/en#stack`. Content can be edited again.
+7. Remove `technology` and `practice` from the webhook filter.
+8. Clean up: `--unset-legacy-refs`, then `--delete-legacy`. Take your time: the site does not read what they remove. The previous deployment still works with the data until this step, except that a project or experience entry saved in the new admin has already lost its old technology links.
+
+On `development`, follow the same steps, even if it holds only demo data. `sanity:seed --reset` does not replace them: it deletes only documents marked as fixtures, so any other technology or practice, drafts included, would stay behind.
+
+`skills:migrate` links skills to projects and experience only. On `development`, link the skills of the demo education entries in the admin. Do not run the seed for this: it would also replace every edited document that has a fixture id, including skills copied from an edited technology or practice.
 
 #### Skills migration (D93)
 
-`bun run skills:migrate` copies technologies and practices into skills and adds the matching references to projects and experience entries (#65). It needs `SANITY_PROJECT_ID` and, because the datasets are private, `SANITY_READ_TOKEN` (or `SANITY_WRITE_TOKEN`); `--apply` needs `SANITY_WRITE_TOKEN`. Prerequisites: the schema is redeployed with the `skill` type and the `skills` fields, `"skill"` is in the webhook `_type` filter, and no Studio draft of a project or experience entry is open (publish or discard it first: the script patches published documents, and publishing an older draft later would drop the new links).
+`bun run skills:migrate` copies technologies and practices into skills and adds the matching references to projects and experience entries. It needs `SANITY_PROJECT_ID` and, because the datasets are private, `SANITY_READ_TOKEN` (or `SANITY_WRITE_TOKEN`); `--apply` needs `SANITY_WRITE_TOKEN`. On a dataset without old documents it reports that nothing is left to do.
 
 ```sh
 bun run skills:migrate --dataset development            # dry run, writes nothing
@@ -68,15 +81,15 @@ bun run skills:migrate --dataset development --check    # exit 0 when nothing is
 bun run skills:migrate --dataset production --apply --force
 ```
 
-- Re-running is safe. A second `--apply` reports "Nothing left to do". Run it again before release gate R2.
+- Re-running is safe. A second `--apply` reports "Nothing left to do".
 - It reads the legacy owner links raw (`technologies` on projects and experience) and the technology and practice documents with its own queries and schemas (`src/lib/content/migrations/legacy.ts`), because the content contract no longer has them (#87, #92).
 - It only creates missing skills (`createIfNotExists`) and appends missing references. It never modifies or deletes technologies, practices or existing skills, never removes or reorders a stored link, and reads published documents only (drafts are ignored).
 - An owner that would pass its limit (32 skills on a project, 48 on experience), or whose technology has no skill, is reported and left unlinked.
-- Edits to Technologies and Practices after the copy are not carried over (they are frozen between R1 and R2). Drift (a copy that differs from its source) and name collisions are printed but do not fail `--check`, because skills are meant to be edited after the copy. `--check` fails only on missing copies or links, overflow, unresolved links, invalid sources or skipped documents (a document with invalid fields is listed by id and field path and is never copied or linked until it is fixed). The admin has no form for technologies and practices, and since #92 neither has the current Studio: to fix one, run the Studio (see "Running a Studio" below) from a checkout of `8895b26`, the last commit on `next` before #92, against that dataset, correct the listed fields, publish, and run `--check` again.
+- Edits to a technology or practice after the copy are not carried over. Drift (a copy that differs from its source) and name collisions are printed but do not fail `--check`, because skills are meant to be edited after the copy. `--check` fails only on missing copies or links, overflow, unresolved links, invalid sources or skipped documents (a document with invalid fields is listed by id and field path and is never copied or linked until it is fixed). The admin has no form for technologies and practices, and since #92 neither has the current Studio: to fix one, run the Studio (see "Running a Studio" below) from a checkout of `8895b26`, the last commit on `next` before #92, against that dataset, correct the listed fields, publish, and run `--check` again.
 - A "changed since it was read" error means an owner was edited meanwhile: run the command again.
 - The script does not revalidate. Press "Revalidate all public pages" in the admin dashboard afterwards.
 
-**Unset legacy references (R3).** Once the release with #87 is deployed and `skills:migrate --check` passes, remove the unused `technologies` field from every project and experience entry (#88):
+**Unset legacy references.** Once the release is deployed, remove the unused `technologies` field from every project and experience entry:
 
 ```sh
 bun run skills:migrate --unset-legacy-refs --dataset development            # dry run, writes nothing
@@ -97,7 +110,7 @@ bun run skills:migrate --unset-legacy-refs --dataset production --apply --force
 - Each patch checks the revision it read. If an owner was edited meanwhile, its batch (up to 100 documents) is not written, but earlier batches are. Start again from a dry run without `--accept-skills` and pass only the ones it prints then; the same goes for a separate `--check`.
 - No public read uses the field, so there is nothing to revalidate.
 
-**Delete legacy documents (R4).** Once the release with #91 is deployed and no owner has the field any more, delete the technology and practice documents (#93). This is the only step that deletes data:
+**Delete legacy documents.** Once no owner has the field any more, delete the technology and practice documents. This is the only step that deletes data:
 
 ```sh
 bun run skills:migrate --delete-legacy --dataset development            # dry run, lists ids and names
@@ -197,7 +210,7 @@ bun run sanity:seed --dataset production --force   # never for real content
 
 - Writes the Appendix A fixtures (136 documents) in one `createOrReplace` transaction with stable ids, so re-running is idempotent.
 - Uploads the 14 images and 2 PDFs from `public/fixtures`. Sanity deduplicates assets by content hash, and only `lqip` metadata is extracted.
-- `--reset` deletes documents with `isFixture == true` only, after you type the dataset name in an interactive terminal.
+- `--reset` deletes documents with `isFixture == true` only, after you type the dataset name in an interactive terminal. A demo document you edited in the admin still has that flag, and a seed without `--reset` replaces it too.
 - Refuses `production` without `--force`.
 
 ### Live smoke test
