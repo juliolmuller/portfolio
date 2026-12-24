@@ -6,7 +6,7 @@ The current shape of the system. Why it is this way (and what was tried first) i
 
 | Layer               | Choice                                                                                                                                            |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework           | Next.js 16.4 App Router, Turbopack, `src/proxy.ts`; React 19.3 (**not** the Next.js of older training data — read `node_modules/next/dist/docs/`) |
+| Framework           | Next.js 16.5 App Router, Turbopack, `src/proxy.ts`; React 19.3 (**not** the Next.js of older training data — read `node_modules/next/dist/docs/`) |
 | Language            | TypeScript 6.0 strict + `noUncheckedIndexedAccess` (D5)                                                                                           |
 | Styling             | Tailwind CSS 4.3 (`@theme` tokens in `src/styles/globals.css`), Geist + JetBrains Mono, ten self-hosted title fonts                               |
 | i18n                | next-intl 4, precompiled ICU messages, locale from `next/root-params` (D2, D57)                                                                   |

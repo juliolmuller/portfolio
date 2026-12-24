@@ -14,7 +14,7 @@ The initial content is fictional demo data; [docs/USAGE.md](docs/USAGE.md) expla
 
 ## Stack
 
-Next.js 16.4 (App Router, Turbopack, `src/proxy.ts`) · React 19.3 · TypeScript 6.0 · Tailwind CSS 4.3 · next-intl 4 · Motion 14 · Sanity (server-only) or in-memory fixtures · zod 4 · `jose` sessions · Vitest, Playwright + axe, Lighthouse CI · Bun 1.4 (package manager and Next runtime), Node 24 (ESLint, Vitest, Playwright) · hosted on Vercel. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Next.js 16.5 (App Router, Turbopack, `src/proxy.ts`) · React 19.3 · TypeScript 6.0 · Tailwind CSS 4.3 · next-intl 4 · Motion 14 · Sanity (server-only) or in-memory fixtures · zod 4 · `jose` sessions · Vitest, Playwright + axe, Lighthouse CI · Bun 1.4 (package manager and Next runtime), Node 24 (ESLint, Vitest, Playwright) · hosted on Vercel. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Quick start
 
