@@ -97,6 +97,21 @@ export function canDeleteLegacy(plan: LegacyDeletePlan): boolean {
   return plan.referenced.length === 0 && plan.missing.length === 0;
 }
 
+/**
+ * The skill copies of the deleted documents that no longer exist. The guards in
+ * each batch end with its commit, so a skill removed while a later batch was
+ * running shows up only here.
+ */
+export function lostSkillCopies(
+  deleted: LegacyDeletePlan['remaining'],
+  skillIds: string[],
+): string[] {
+  const skills = new Set(skillIds);
+  const copies = new Set(deleted.map((item) => skillIdFor(publishedId(item.id))));
+
+  return [...copies].filter((id) => !skills.has(id));
+}
+
 export interface DeleteLegacySteps {
   /**
    * Stores the full documents; it must reject when they are not safely stored.

@@ -13,6 +13,7 @@ import {
   deleteLegacy,
   type LegacyDeletePlan,
   loadLegacyDeleteInput,
+  lostSkillCopies,
   planDeleteLegacy,
 } from './delete-legacy';
 import { skillIdFor } from './skills';
@@ -208,6 +209,24 @@ describe('planDeleteLegacy', () => {
       expect(canDeleteLegacy(plan)).toBe(true);
     },
   );
+});
+
+describe('lostSkillCopies', () => {
+  it('names the copies removed after their source was deleted', async () => {
+    const documents = migratedDocuments();
+    const { remaining } = await planFor(documents);
+    const { skillIds } = await loadLegacyDeleteInput(fetcher(documents));
+    const lost = skillIdFor(remaining[0]!.id);
+
+    expect(lostSkillCopies(remaining, skillIds)).toEqual([]);
+    expect(
+      lostSkillCopies(
+        // A draft shares the copy of its published document.
+        [...remaining, { ...remaining[0]!, id: `drafts.${remaining[0]!.id}` }],
+        skillIds.filter((id) => id !== lost),
+      ),
+    ).toEqual([lost]);
+  });
 });
 
 describe('deleteLegacy', () => {
