@@ -29,6 +29,7 @@ import {
   deleteLegacy,
   type LegacyDeletePlan,
   loadLegacyDeleteInput,
+  lostSkillCopies,
   planDeleteLegacy,
 } from '@/lib/content/migrations/delete-legacy';
 import {
@@ -389,7 +390,7 @@ async function deleteMain(): Promise<void> {
   } catch (error) {
     if (isGuardError(error)) {
       fail(
-        'A technology, a practice or a skill copy changed during the delete. Its batch was not deleted, earlier ones were. Keep the backup and run the command again.',
+        'A technology, a practice or a skill copy changed during the delete. Its batch was not deleted, but earlier ones may have been. Keep the backup and run the command again.',
       );
     }
 
@@ -398,10 +399,18 @@ async function deleteMain(): Promise<void> {
 
   if (!deleted) fail('Aborted: nothing deleted.');
 
-  const after = await loadDeletePlan();
+  const after = await loadLegacyDeleteInput(fetchRaw);
 
-  if (after.remaining.length > 0) {
-    fail(`${after.remaining.length} technology and practice documents remain.`);
+  if (after.documents.length > 0) {
+    fail(`${after.documents.length} technology and practice documents remain.`);
+  }
+
+  const lost = lostSkillCopies(plan.remaining, after.skillIds);
+
+  if (lost.length > 0) {
+    fail(
+      `The documents were deleted, but these skill copies were removed meanwhile: ${lost.join(', ')}. If that was not on purpose, see docs/SANITY.md for how to bring them back from the backup.`,
+    );
   }
 
   console.info(`\n✓ Deleted ${plan.remaining.length} technology and practice documents.`);
