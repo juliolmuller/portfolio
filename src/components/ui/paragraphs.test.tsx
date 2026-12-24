@@ -24,7 +24,7 @@ describe('Paragraphs', () => {
   });
 
   it('passes className to the wrapper', () => {
-    expect(render('a', 'mt-3')).toMatch(/^<div class="[^"]*mt-3/);
+    expect(render('a', 'max-w-prose')).toMatch(/^<div class="(?:[^"]* )?max-w-prose[ "]/);
   });
 
   it('renders nothing for empty text', () => {

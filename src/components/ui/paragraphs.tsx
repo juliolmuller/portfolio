@@ -16,7 +16,9 @@ export function Paragraphs({ text, className }: ParagraphsProps): null | React.J
   if (paragraphs.length === 0) return null;
 
   return (
-    <div className={cn('space-y-3', className)}>
+    // The gap goes above each following paragraph: Firefox 162 adds a bottom margin to a
+    // line-clamped box when the cut falls at the end of a paragraph (D90).
+    <div className={cn('[&>p+p]:mt-3', className)}>
       {paragraphs.map((paragraph, index) => (
         // Static text: paragraphs can repeat and never reorder, so the index is the stable key.
         // eslint-disable-next-line @eslint-react/no-array-index-key
