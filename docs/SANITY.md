@@ -66,12 +66,7 @@ Do this once per dataset, in this order. For `production`, do steps 1 to 7 in on
 7. Remove `technology` and `practice` from the webhook filter.
 8. Clean up: `--unset-legacy-refs`, then `--delete-legacy`. Take your time: the site does not read what they remove. The previous deployment still works with the data until this step, except that a project or experience entry saved in the new admin has already lost its old technology links.
 
-On `development`, `bun run sanity:seed --dataset development --reset` replaces steps 2, 4 and 8, but only if the dataset holds nothing you want to keep. It deletes every document marked as a fixture, the old types included, and writes the demo data again.
-
-- Your edits to demo documents are lost, the profile and contact included. The admin keeps those documents marked as fixtures, so no query can list them.
-- Documents you created stay, but they keep the old links and get no skills. List them with `*[isFixture != true && !(_id in path("_.**")) && !string::startsWith(_type, "sanity.")]{_id, _type}` and delete them first.
-
-If anything has to stay, follow every step instead.
+On `development`, follow the same steps, even if it holds only demo data. `sanity:seed --reset` does not replace them: it deletes only documents marked as fixtures, so any other technology or practice, drafts included, would stay behind.
 
 #### Skills migration (D93)
 
