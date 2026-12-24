@@ -68,6 +68,8 @@ Do this once per dataset, in this order. For `production`, do steps 1 to 7 in on
 
 On `development`, follow the same steps, even if it holds only demo data. `sanity:seed --reset` does not replace them: it deletes only documents marked as fixtures, so any other technology or practice, drafts included, would stay behind.
 
+`skills:migrate` links skills to projects and experience only. To give the demo education entries their skills on `development`, finish with `bun run sanity:seed --dataset development` (no `--reset`) and `bun run content:smoke`. The seed replaces every document whose id is in the fixtures, the profile and the other singletons included, so skip it if you edited any of them and want to keep the changes; the smoke test then reports the differences.
+
 #### Skills migration (D93)
 
 `bun run skills:migrate` copies technologies and practices into skills and adds the matching references to projects and experience entries. It needs `SANITY_PROJECT_ID` and, because the datasets are private, `SANITY_READ_TOKEN` (or `SANITY_WRITE_TOKEN`); `--apply` needs `SANITY_WRITE_TOKEN`. On a dataset without old documents it reports that nothing is left to do.
