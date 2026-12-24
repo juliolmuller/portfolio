@@ -55,17 +55,18 @@ Skills replaced two document types, `technology` and `practice`. The app no long
 
 #### Release to a dataset with technologies and practices
 
-Do this once per dataset, in this order. For `production`, do steps 1 to 6 in one sitting: the old app does not know `skills` and drops the field when it saves a project or an experience entry, so do not edit content between steps 3 and 5.
+Do this once per dataset, in this order. For `production`, do steps 1 to 7 in one sitting: the old app does not know `skills` and drops the field when it saves a project or an experience entry, so do not edit content between steps 4 and 6.
 
 1. Publish or discard every open Studio draft of a project or experience entry. The script writes published documents, and publishing an older draft later would drop the new links.
-2. Deploy the `default` workspace schema to the dataset (see above). Studio then lists Skill and stops listing Technology and Practice. Add `"skill"` to the webhook `_type` filter.
-3. Copy: run `skills:migrate` as a dry run, then with `--apply`, then with `--check`. Go on only when the check passes.
-4. Promote the release (`next` into `main` for production) and wait for the deployment.
-5. Press **Revalidate all public pages** in the admin dashboard, then check the home page, a project page and `/en#stack`. Content can be edited again.
-6. Remove `technology` and `practice` from the webhook filter.
-7. Clean up: `--unset-legacy-refs`, then `--delete-legacy`. Take your time: the site does not read what they remove. The previous deployment still works with the data until this step, except that a project or experience entry saved in the new admin has already lost its old technology links.
+2. Run `skills:migrate --check` and fix every invalid technology or practice it lists; "Skills migration" below says which Studio can still edit them. Missing copies and links are expected at this point.
+3. Deploy the `default` workspace schema to the dataset (see above). Studio then lists Skill and stops listing Technology and Practice. Add `"skill"` to the webhook `_type` filter.
+4. Copy: run `skills:migrate` as a dry run, then with `--apply`, then with `--check`. Go on only when the check passes.
+5. Promote the release (`next` into `main` for production) and wait for the deployment.
+6. Press **Revalidate all public pages** in the admin dashboard, then check the home page, a project page and `/en#stack`. Content can be edited again.
+7. Remove `technology` and `practice` from the webhook filter.
+8. Clean up: `--unset-legacy-refs`, then `--delete-legacy`. Take your time: the site does not read what they remove. The previous deployment still works with the data until this step, except that a project or experience entry saved in the new admin has already lost its old technology links.
 
-On `development`, `bun run sanity:seed --dataset development --reset` replaces steps 3 and 7: it deletes every fixture document, the old types included, and writes the skills.
+On `development`, `bun run sanity:seed --dataset development --reset` replaces steps 2, 4 and 8: it deletes every fixture document, the old types included, and writes the skills.
 
 #### Skills migration (D93)
 
@@ -82,7 +83,7 @@ bun run skills:migrate --dataset production --apply --force
 - It reads the legacy owner links raw (`technologies` on projects and experience) and the technology and practice documents with its own queries and schemas (`src/lib/content/migrations/legacy.ts`), because the content contract no longer has them (#87, #92).
 - It only creates missing skills (`createIfNotExists`) and appends missing references. It never modifies or deletes technologies, practices or existing skills, never removes or reorders a stored link, and reads published documents only (drafts are ignored).
 - An owner that would pass its limit (32 skills on a project, 48 on experience), or whose technology has no skill, is reported and left unlinked.
-- Edits to a technology or practice after the copy are not carried over. Drift (a copy that differs from its source) and name collisions are printed but do not fail `--check`, because skills are meant to be edited after the copy. `--check` fails only on missing copies or links, overflow, unresolved links, invalid sources or skipped documents (a document with invalid fields is listed by id and field path and is never copied or linked until it is fixed).
+- Edits to a technology or practice after the copy are not carried over. Drift (a copy that differs from its source) and name collisions are printed but do not fail `--check`, because skills are meant to be edited after the copy. `--check` fails only on missing copies or links, overflow, unresolved links, invalid sources or skipped documents (a document with invalid fields is listed by id and field path and is never copied or linked until it is fixed). The admin has no form for technologies and practices, and since #92 neither has the current Studio: to fix one, run the Studio (see "Running a Studio" below) from a checkout of `8895b26`, the last commit on `next` before #92, against that dataset, correct the listed fields, publish, and run `--check` again.
 - A "changed since it was read" error means an owner was edited meanwhile: run the command again.
 - The script does not revalidate. Press "Revalidate all public pages" in the admin dashboard afterwards.
 
