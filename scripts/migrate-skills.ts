@@ -39,7 +39,7 @@ import {
 } from '@/lib/content/migrations/input';
 import {
   type LegacyTarget,
-  readLegacyBackupIds,
+  readLegacyBackups,
   writeLegacyBackup,
 } from '@/lib/content/migrations/legacy-backup';
 import {
@@ -340,7 +340,7 @@ async function backupLegacy(documents: unknown[]): Promise<void> {
  * run, so repeating the command also completes one that was interrupted.
  */
 async function checkCopies(skillIds: string[]): Promise<void> {
-  const ids = await readLegacyBackupIds(BACKUP_DIRECTORY, BACKUP_TARGET);
+  const { files, ids } = await readLegacyBackups(BACKUP_DIRECTORY, BACKUP_TARGET);
   const lost = lostSkillCopies(ids, skillIds);
 
   if (lost.length > 0) {
@@ -349,10 +349,17 @@ async function checkCopies(skillIds: string[]): Promise<void> {
     );
   }
 
+  if (files.length === 0) {
+    console.info(
+      '\nNo technology or practice documents remain. There is no backup on this machine, so the skill copies were not checked.',
+    );
+
+    return;
+  }
+
+  section(`Backups checked: ${files.length}, with ${ids.length} documents`, files);
   console.info(
-    ids.length > 0
-      ? `\n✓ Done: no technology or practice documents, and the skill copies of all ${ids.length} backed-up ones exist.`
-      : '\n✓ Done: no technology or practice documents. There is no backup on this machine to check the skill copies against.',
+    '\n✓ No technology or practice documents remain, and every skill copy in these backups exists. Compare the list with the backups you copied: if one is missing, put it back and run --check.',
   );
 }
 
@@ -399,7 +406,7 @@ async function deleteMain(): Promise<void> {
   if (!process.stdin.isTTY) fail('--delete-legacy --apply needs an interactive terminal.');
 
   // The final check needs every backup, so a damaged one stops the run here.
-  await readLegacyBackupIds(BACKUP_DIRECTORY, BACKUP_TARGET);
+  await readLegacyBackups(BACKUP_DIRECTORY, BACKUP_TARGET);
 
   let deleted: boolean;
 

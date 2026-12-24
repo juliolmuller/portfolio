@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { link, mkdir, open, readdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 
@@ -36,9 +36,10 @@ export async function writeLegacyBackup(
   const content = `${JSON.stringify(documents, null, 2)}\n`;
   const created = await mkdir(directory, { recursive: true });
 
-  try {
-    const handle = await open(draft, 'wx', 0o600);
+  // Outside the `try`: if the draft exists, it is of another run and must stay.
+  const handle = await open(draft, 'wx', 0o600);
 
+  try {
     try {
       await handle.writeFile(content);
       await handle.sync();
@@ -50,11 +51,10 @@ export async function writeLegacyBackup(
       throw new Error(`The backup ${draft} is incomplete.`);
     }
 
-    await rename(draft, file);
-  } catch (error) {
+    // Unlike `rename`, `link` never replaces an existing backup.
+    await link(draft, file);
+  } finally {
     await rm(draft, { force: true });
-
-    throw error;
   }
 
   await syncDirectories(directory, created);
@@ -63,17 +63,19 @@ export async function writeLegacyBackup(
 }
 
 /**
- * The document ids in every backup of a target, so a run can check the work of
- * an earlier one that was interrupted.
+ * Every backup of a target in the directory and the document ids in them, so a
+ * run can check the work of an earlier one that was interrupted. It cannot tell
+ * whether a backup is missing: the names are there for the operator to
+ * compare.
  */
-export async function readLegacyBackupIds(
+export async function readLegacyBackups(
   directory: string,
   target: LegacyTarget,
-): Promise<string[]> {
+): Promise<{ files: string[]; ids: string[] }> {
   const prefix = filePrefix(target);
-  const files = (await readdir(directory).catch(ignoreMissing)).filter(
-    (name) => name.startsWith(prefix) && STAMP.test(name.slice(prefix.length)),
-  );
+  const files = (await readdir(directory).catch(ignoreMissing))
+    .filter((name) => name.startsWith(prefix) && STAMP.test(name.slice(prefix.length)))
+    .toSorted();
   const ids = new Set<string>();
 
   for (const name of files) {
@@ -90,7 +92,7 @@ export async function readLegacyBackupIds(
     }
   }
 
-  return [...ids];
+  return { files, ids: [...ids] };
 }
 
 function filePrefix({ projectId, dataset }: LegacyTarget): string {
