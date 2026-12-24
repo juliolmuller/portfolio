@@ -55,7 +55,7 @@ The `skill` type is in the schema, previewed by English name and primary categor
 2. Redeploy it to `production` at release gate R1.
 3. Add `"skill"` to the webhook `_type` filter (see "Revalidation webhook"). With `skill` in the filter, a skill change revalidates `content:skills`. `bun run content:smoke` now also reads skills; running it against `development` after the schema redeploy is optional but useful.
 4. R3 (after #87 is deployed): run `skills:migrate --check` and confirm nothing is left to link, since an owner whose `skills` do not mirror its `technologies` loses those links on its next admin save. Then redeploy the schema to `development` and `production`, and run `skills:migrate --unset-legacy-refs` on each (see "Unset legacy references (R3)" below).
-5. After #92, redeploy the schema to both datasets: Studio stops listing Technology and Practice. Documents of those types stay stored, without a schema, until they are deleted (#93). `skills:migrate` does not need the types in the schema.
+5. After #92, first run `skills:migrate --check` on each dataset and fix any invalid technology or practice it lists, while Studio can still edit them. Then redeploy the schema to both datasets: Studio stops listing Technology and Practice. Documents of those types stay stored, without a schema, until you delete them (see "Delete legacy documents (R4)" below). `skills:migrate` does not need the types in the schema.
 
 #### Skills migration (D93)
 
@@ -72,7 +72,7 @@ bun run skills:migrate --dataset production --apply --force
 - It reads the legacy owner links raw (`technologies` on projects and experience) and the technology and practice documents with its own queries and schemas (`src/lib/content/migrations/legacy.ts`), because the content contract no longer has them (#87, #92).
 - It only creates missing skills (`createIfNotExists`) and appends missing references. It never modifies or deletes technologies, practices or existing skills, never removes or reorders a stored link, and reads published documents only (drafts are ignored).
 - An owner that would pass its limit (32 skills on a project, 48 on experience), or whose technology has no skill, is reported and left unlinked.
-- Edits to Technologies and Practices after the copy are not carried over (they are frozen between R1 and R2). Drift (a copy that differs from its source) and name collisions are printed but do not fail `--check`, because skills are meant to be edited after the copy. `--check` fails only on missing copies or links, overflow, unresolved links, invalid sources or skipped documents (a document with invalid fields is listed by id and field path and is never copied or linked until it is fixed).
+- Edits to Technologies and Practices after the copy are not carried over (they are frozen between R1 and R2). Drift (a copy that differs from its source) and name collisions are printed but do not fail `--check`, because skills are meant to be edited after the copy. `--check` fails only on missing copies or links, overflow, unresolved links, invalid sources or skipped documents (a document with invalid fields is listed by id and field path and is never copied or linked until it is fixed). The admin has no form for technologies and practices, and since #92 neither has the current Studio: to fix one, run the Studio (see "Running a Studio" below) from a checkout of `8895b26`, the last commit on `next` before #92, against that dataset, correct the listed fields, publish, and run `--check` again.
 - A "changed since it was read" error means an owner was edited meanwhile: run the command again.
 - The script does not revalidate. Press "Revalidate all public pages" in the admin dashboard afterwards.
 
@@ -86,16 +86,38 @@ bun run skills:migrate --unset-legacy-refs --dataset production --apply --force
 ```
 
 - It touches nothing but that field, on published documents. Publish or discard open Studio drafts first: a draft keeps its own copy of the field and would bring it back when published.
-- An owner that links a technology without linking its skill is refused and left untouched. The dry run only reports it; `--apply` and `--check` also exit 1. The script cannot tell a link that was never copied from one removed on purpose, so decide owner by owner, using the skill names it prints:
+- An owner that links a technology without linking its skill is refused and left untouched. The dry run only reports it; `--apply` and `--check` also exit 1. The script cannot tell a link that was never copied from one removed on purpose, so decide owner by owner, using the skill names and ids it prints. If two skills share a name, open each one in the admin: the address ends with the id without its `skill.` prefix.
   - Some of the skills belong there: open the owner in the admin, tick them and save. The save also drops the field.
   - None of them does: add the `--accept-skills <id>@<revision>` that the dry run prints under that owner (repeat the flag for more owners). It accepts only the version you reviewed: if the owner was edited since, was already unset or is mistyped, the run stops before anything is written.
-  - Do not run `skills:migrate --apply` to fix a refusal: it links every missing skill on every owner, including the ones removed on purpose. The exception is a skill printed as "no such skill", which was never copied. Then, in this order:
+  - Do not run `skills:migrate --apply` to fix a refusal: it links every missing skill on every owner, including the ones removed on purpose. The exception is a skill printed as "no such skill", which was never copied. Then, in this order, and with nobody editing Skills, Projects or Experience in the admin or Studio until the last step is done:
     1. Save the dry run to a file (create `.cache` if needed and add `| tee .cache/refused-<dataset>.txt`) and mark in it every link that was removed on purpose. After the copy nothing in the dataset tells those links apart, so the file is the only record.
-    2. Run `skills:migrate --apply`.
+    2. Run `skills:migrate --apply` and compare the links it reports with the file. A link that it added and the file does not list was removed after step 1: mark it too.
     3. In the admin, untick every marked link, and tick it off in the file.
     4. Only when the whole file is ticked off, go on with `--unset-legacy-refs`. If you were interrupted, finish the file first: neither `--check` reports what is left in it.
 - Each patch checks the revision it read. If an owner was edited meanwhile, its batch (up to 100 documents) is not written, but earlier batches are. Start again from a dry run without `--accept-skills` and pass only the ones it prints then; the same goes for a separate `--check`.
 - No public read uses the field, so there is nothing to revalidate.
+
+**Delete legacy documents (R4).** Once the release with #91 is deployed and no owner has the field any more, delete the technology and practice documents (#93). This is the only step that deletes data:
+
+```sh
+bun run skills:migrate --delete-legacy --dataset development            # dry run, lists ids and names
+bun run skills:migrate --delete-legacy --dataset development --apply    # backup, confirmation, delete
+bun run skills:migrate --delete-legacy --dataset development --check    # exit 0 when none is left
+bun run skills:migrate --delete-legacy --dataset production --apply --force
+```
+
+- `--apply` first writes every document in full to `.cache/legacy-<project>.<dataset>.<timestamp>.json` (git-ignored, on your machine only and readable only by your user: it can hold drafts), then asks you to type the dataset name. The file is the only way back: before you confirm, copy it to a private place outside this machine (another disk or your cloud storage), download or reopen that copy and check that `shasum -a 256 <copy>` prints the checksum the command showed. Without an interactive terminal, or with any other answer, nothing is deleted. The same goes if a document changed while the question was open: start again.
+- Unschedule every scheduled release that holds a technology or practice first, and wait until it is active again: Sanity locks the documents of a scheduled release, so their batch would fail, and running the command again would not help. Write down each release and its publication time before you unschedule it. Afterwards, whether the delete finished or you stopped halfway, review what is left in each one and schedule it again: nothing else will.
+- Each batch (up to 100 documents) also checks, as it is written, that its documents are still the backed-up revisions and that their skill copies still exist. If not, that batch is not deleted, but earlier ones may already be.
+- Do not delete skills until the command ends with a "✓" line and its "Backups checked" list has every backup you copied outside the machine. That is the check that the skill copy of every deleted document still exists; it fails with the ids of the ones that do not. It only reads the backups in `.cache/`, and cannot know that one is missing: if the list is incomplete, or you had to change machines, put the missing files back in `.cache/` under their original names and run `--check`. Do the same after an interrupted run, even when nothing is left to delete. From then on the skills are the only record, and deleting one is a normal edit; a later `--check` still reports it while the backups are in `.cache/`.
+- If a run stops halfway, run it again until `--check` passes, and keep every backup file: each one holds only the documents that were left at that moment. A `.json.tmp` file is not a backup: it is from a run that stopped before the confirmation, so nothing was deleted in it and you can remove it. If a `.json` file is reported as damaged, replace it with your copy.
+- It covers drafts and release versions too, and refuses the whole run while any document, draft included, still references a technology or practice (run `--unset-legacy-refs` first, and publish or discard open drafts), or while one has no published skill copy (run `skills:migrate --apply` first; if you had deleted that skill on purpose, delete it again afterwards). One that was never published (only a draft or a release version) is listed apart, because the copy reads published documents only: publish it and run `skills:migrate --apply`, or keep its content elsewhere and discard it. The current Studio no longer has these types; the `--check` note above says which checkout does.
+- There is no restore command. If you ever need a document back, copy it from the backup to a new file and create it with `sanity documents create <file> --dataset <dataset>`. Leave the backup as it is.
+- To bring back a lost skill copy, restore its technology or practice and copy it again:
+  1. Copy the source from the backup to a new file, the published document if there is one. The copy reads published documents only, so if there is just a draft or a release version, remove the `drafts.` or `versions.<release>.` prefix from its `_id`.
+  2. Create it with the command above and run `skills:migrate` as a dry run. It must be listed as a skill to create. If the dry run lists any link to add, stop: some owner has the old field again, and `--apply` would also add back links you removed on purpose. Go through the steps for refused owners under `--unset-legacy-refs` above first.
+  3. If it is listed as skipped or invalid instead, which can happen with an unfinished draft, correct the fields named there in the new file, create it again with `--replace`, and repeat the dry run.
+  4. Run `skills:migrate --apply`, then repeat the delete.
 
 ### Migration 2026-11 (D67)
 
