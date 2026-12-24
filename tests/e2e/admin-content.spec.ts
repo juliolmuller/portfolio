@@ -458,16 +458,11 @@ test.describe('singletons and lists', () => {
       (await page.locator('tbody tr').allInnerTexts()).findIndex((text) => text.includes(name));
 
     await expect(rowA).toContainText('Software engineering, Frontend');
-    // A parallel test can add or delete a skill between the two, so one move up
-    // is not always enough to pass A.
-    await expect(async () => {
-      await page.goto('/admin/skills');
-      await rowB.getByRole('button', { name: `Move ${nameB} up` }).click();
-      await expect(page.getByText('Order saved')).toBeVisible();
-      await page.reload();
-      await expect(rowB).toBeVisible();
-      expect(await indexOf(nameB)).toBeLessThan(await indexOf(nameA));
-    }).toPass();
+    await rowB.getByRole('button', { name: `Move ${nameB} up` }).click();
+    await expect(page.getByText('Order saved')).toBeVisible();
+    await page.reload();
+    await expect(rowB).toBeVisible();
+    expect(await indexOf(nameB)).toBeLessThan(await indexOf(nameA));
 
     await rowA.getByRole('checkbox', { name: `Visible: ${nameA}` }).uncheck();
     // The toggle has no confirmation toast, so reload until the change sticks.
