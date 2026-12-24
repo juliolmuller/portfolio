@@ -102,12 +102,9 @@ export function canDeleteLegacy(plan: LegacyDeletePlan): boolean {
  * each batch end with its commit, so a skill removed while a later batch was
  * running shows up only here.
  */
-export function lostSkillCopies(
-  deleted: LegacyDeletePlan['remaining'],
-  skillIds: string[],
-): string[] {
+export function lostSkillCopies(deletedIds: string[], skillIds: string[]): string[] {
   const skills = new Set(skillIds);
-  const copies = new Set(deleted.map((item) => skillIdFor(publishedId(item.id))));
+  const copies = new Set(deletedIds.map((id) => skillIdFor(publishedId(id))));
 
   return [...copies].filter((id) => !skills.has(id));
 }

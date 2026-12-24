@@ -216,13 +216,14 @@ describe('lostSkillCopies', () => {
     const documents = migratedDocuments();
     const { remaining } = await planFor(documents);
     const { skillIds } = await loadLegacyDeleteInput(fetcher(documents));
-    const lost = skillIdFor(remaining[0]!.id);
+    const ids = remaining.map((item) => item.id);
+    const lost = skillIdFor(ids[0]!);
 
-    expect(lostSkillCopies(remaining, skillIds)).toEqual([]);
+    expect(lostSkillCopies(ids, skillIds)).toEqual([]);
     expect(
       lostSkillCopies(
         // A draft shares the copy of its published document.
-        [...remaining, { ...remaining[0]!, id: `drafts.${remaining[0]!.id}` }],
+        [...ids, `drafts.${ids[0]!}`],
         skillIds.filter((id) => id !== lost),
       ),
     ).toEqual([lost]);

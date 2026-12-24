@@ -18,7 +18,6 @@
  * steps: docs/SANITY.md, "Skills migration".
  */
 import { createClient, type SanityClient } from '@sanity/client';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
@@ -37,6 +36,7 @@ import {
   loadSkillCopyInput,
   type SkippedDocument,
 } from '@/lib/content/migrations/input';
+import { readLegacyBackupIds, writeLegacyBackup } from '@/lib/content/migrations/legacy-backup';
 import {
   acceptanceFor,
   isUnsetComplete,
@@ -295,10 +295,6 @@ async function unsetMain(): Promise<void> {
 const rawClient = client.withConfig({ perspective: 'raw' });
 const fetchRaw = (query: string): Promise<unknown> => rawClient.fetch(query);
 
-async function loadDeletePlan(): Promise<LegacyDeletePlan> {
-  return planDeleteLegacy(await loadLegacyDeleteInput(fetchRaw));
-}
-
 function reportDelete(plan: LegacyDeletePlan): void {
   section(
     `Delete ${plan.remaining.length} documents`,
@@ -322,19 +318,37 @@ function reportDelete(plan: LegacyDeletePlan): void {
   );
 }
 
+const BACKUP_DIRECTORY = path.resolve(import.meta.dirname, '../.cache');
+// Function declarations do not see that `dataset` was checked above.
+const BACKUP_DATASET: string = dataset;
+
 async function backupLegacy(documents: unknown[]): Promise<void> {
-  const directory = path.resolve(import.meta.dirname, '../.cache');
-  const stamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
-  const file = path.join(directory, `legacy-${dataset}-${stamp}.json`);
-  const content = `${JSON.stringify(documents, null, 2)}\n`;
+  const file = await writeLegacyBackup(BACKUP_DIRECTORY, BACKUP_DATASET, documents);
 
-  await mkdir(directory, { recursive: true });
-  // It can hold unpublished content of a private dataset: owner access only.
-  await writeFile(file, content, { flag: 'wx', mode: 0o600 });
+  console.info(
+    `\nBackup: ${documents.length} documents in ${file}\nIt is the only way back. Copy it somewhere safe and private before you confirm.`,
+  );
+}
 
-  if ((await readFile(file, 'utf8')) !== content) fail(`The backup ${file} is incomplete.`);
+/**
+ * Checks the copies of everything in this machine's backups, not only of this
+ * run, so repeating the command also completes one that was interrupted.
+ */
+async function checkCopies(skillIds: string[]): Promise<void> {
+  const ids = await readLegacyBackupIds(BACKUP_DIRECTORY, BACKUP_DATASET);
+  const lost = lostSkillCopies(ids, skillIds);
 
-  console.info(`\nBackup: ${documents.length} documents in ${file}`);
+  if (lost.length > 0) {
+    fail(
+      `No technology or practice documents remain, but these skill copies no longer exist: ${lost.join(', ')}. If you removed them on purpose, there is nothing else to do. If not, see docs/SANITY.md for how to bring them back from the backup.`,
+    );
+  }
+
+  console.info(
+    ids.length > 0
+      ? `\n✓ Done: no technology or practice documents, and the skill copies of all ${ids.length} backed-up ones exist.`
+      : '\n✓ Done: no technology or practice documents. There is no backup on this machine to check the skill copies against.',
+  );
 }
 
 async function confirmDelete(count: number): Promise<boolean> {
@@ -356,12 +370,13 @@ function isGuardError(error: unknown): boolean {
 }
 
 async function deleteMain(): Promise<void> {
-  const plan = await loadDeletePlan();
+  const input = await loadLegacyDeleteInput(fetchRaw);
+  const plan = planDeleteLegacy(input);
 
   reportDelete(plan);
 
   if (plan.remaining.length === 0) {
-    console.info('\n✓ No technology or practice documents.');
+    await checkCopies(input.skillIds);
 
     return;
   }
@@ -405,15 +420,7 @@ async function deleteMain(): Promise<void> {
     fail(`${after.documents.length} technology and practice documents remain.`);
   }
 
-  const lost = lostSkillCopies(plan.remaining, after.skillIds);
-
-  if (lost.length > 0) {
-    fail(
-      `The documents were deleted, but these skill copies were removed meanwhile: ${lost.join(', ')}. If that was not on purpose, see docs/SANITY.md for how to bring them back from the backup.`,
-    );
-  }
-
-  console.info(`\n✓ Deleted ${plan.remaining.length} technology and practice documents.`);
+  await checkCopies(after.skillIds);
 }
 
 async function main(): Promise<void> {
