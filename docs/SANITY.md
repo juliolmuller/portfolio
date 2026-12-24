@@ -66,7 +66,12 @@ Do this once per dataset, in this order. For `production`, do steps 1 to 7 in on
 7. Remove `technology` and `practice` from the webhook filter.
 8. Clean up: `--unset-legacy-refs`, then `--delete-legacy`. Take your time: the site does not read what they remove. The previous deployment still works with the data until this step, except that a project or experience entry saved in the new admin has already lost its old technology links.
 
-On `development`, `bun run sanity:seed --dataset development --reset` replaces steps 2, 4 and 8 if the dataset holds only fixtures: it deletes every fixture document, the old types included, and writes the skills. Check first that this query returns 0: `count(*[_type in ["technology", "practice", "project", "experience"] && isFixture != true])`. If it does not, follow every step: the reset skips your own documents, so they would keep the old links and get no skills.
+On `development`, `bun run sanity:seed --dataset development --reset` replaces steps 2, 4 and 8, but only if the dataset holds nothing you want to keep. It deletes every document marked as a fixture, the old types included, and writes the demo data again.
+
+- Your edits to demo documents are lost, the profile and contact included. The admin keeps those documents marked as fixtures, so no query can list them.
+- Documents you created stay, but they keep the old links and get no skills. List them with `*[isFixture != true && !(_id in path("_.**")) && !string::startsWith(_type, "sanity.")]{_id, _type}` and delete them first.
+
+If anything has to stay, follow every step instead.
 
 #### Skills migration (D93)
 
@@ -208,7 +213,7 @@ bun run sanity:seed --dataset production --force   # never for real content
 
 - Writes the Appendix A fixtures (136 documents) in one `createOrReplace` transaction with stable ids, so re-running is idempotent.
 - Uploads the 14 images and 2 PDFs from `public/fixtures`. Sanity deduplicates assets by content hash, and only `lqip` metadata is extracted.
-- `--reset` deletes documents with `isFixture == true` only, after you type the dataset name in an interactive terminal.
+- `--reset` deletes documents with `isFixture == true` only, after you type the dataset name in an interactive terminal. A demo document you edited in the admin still has that flag, and a seed without `--reset` replaces it too.
 - Refuses `production` without `--force`.
 
 ### Live smoke test
