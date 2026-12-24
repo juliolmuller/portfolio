@@ -11,7 +11,8 @@
  *
  * With `--delete-legacy` (#93) it deletes the technology and practice
  * documents, drafts included. `--apply` first writes them to
- * `.cache/legacy-<dataset>-<timestamp>.json`, then asks for the dataset name.
+ * `.cache/legacy-<project>.<dataset>.<timestamp>.json`, then asks for the
+ * dataset name.
  *
  * Every mode is a dry run by default; `--apply` writes, `--check` exits 1 while
  * work is left, and writing to `production` needs `--force`. Commands and owner
@@ -36,7 +37,11 @@ import {
   loadSkillCopyInput,
   type SkippedDocument,
 } from '@/lib/content/migrations/input';
-import { readLegacyBackupIds, writeLegacyBackup } from '@/lib/content/migrations/legacy-backup';
+import {
+  type LegacyTarget,
+  readLegacyBackupIds,
+  writeLegacyBackup,
+} from '@/lib/content/migrations/legacy-backup';
 import {
   acceptanceFor,
   isUnsetComplete,
@@ -319,14 +324,14 @@ function reportDelete(plan: LegacyDeletePlan): void {
 }
 
 const BACKUP_DIRECTORY = path.resolve(import.meta.dirname, '../.cache');
-// Function declarations do not see that `dataset` was checked above.
-const BACKUP_DATASET: string = dataset;
+// Function declarations do not see that both were checked above.
+const BACKUP_TARGET: LegacyTarget = { projectId: env.SANITY_PROJECT_ID, dataset };
 
 async function backupLegacy(documents: unknown[]): Promise<void> {
-  const file = await writeLegacyBackup(BACKUP_DIRECTORY, BACKUP_DATASET, documents);
+  const { file, sha256 } = await writeLegacyBackup(BACKUP_DIRECTORY, BACKUP_TARGET, documents);
 
   console.info(
-    `\nBackup: ${documents.length} documents in ${file}\nIt is the only way back. Copy it somewhere safe and private before you confirm.`,
+    `\nBackup: ${documents.length} documents in ${file}\nsha256: ${sha256}\nIt is the only way back. Copy it to a private place outside this machine and compare the checksum before you confirm.`,
   );
 }
 
@@ -335,7 +340,7 @@ async function backupLegacy(documents: unknown[]): Promise<void> {
  * run, so repeating the command also completes one that was interrupted.
  */
 async function checkCopies(skillIds: string[]): Promise<void> {
-  const ids = await readLegacyBackupIds(BACKUP_DIRECTORY, BACKUP_DATASET);
+  const ids = await readLegacyBackupIds(BACKUP_DIRECTORY, BACKUP_TARGET);
   const lost = lostSkillCopies(ids, skillIds);
 
   if (lost.length > 0) {
@@ -392,6 +397,9 @@ async function deleteMain(): Promise<void> {
   }
 
   if (!process.stdin.isTTY) fail('--delete-legacy --apply needs an interactive terminal.');
+
+  // The final check needs every backup, so a damaged one stops the run here.
+  await readLegacyBackupIds(BACKUP_DIRECTORY, BACKUP_TARGET);
 
   let deleted: boolean;
 
