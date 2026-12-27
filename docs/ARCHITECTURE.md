@@ -53,15 +53,15 @@ Conventions that keep this layout honest: server-only modules import `server-onl
 
 ## Rendering and caching
 
-- All public routes are **prerendered** (`generateStaticParams` for locales and known slugs) with classic ISR: `revalidate = 86400` as a fallback, tag-based on-demand revalidation. Cache Components is **off** because streamed responses always start with `200`, so unknown slugs could not be real 404s nor `previousSlugs` real 308s (D1b).
+- All public routes are **prerendered** (`generateStaticParams` for locales and known slugs) with classic ISR: `revalidate = 86400` as a fallback, tag-based on-demand revalidation. Cache Components is **off** because streamed responses always start with `200`, so unknown slugs could not be real 404s nor `previousSlugs` real 308s (D1b). Prerendered pages answer an unknown path with `NotFoundPage`, never with a bare `notFound()`, so the 404 is complete in the server HTML (D105).
 - `/[locale]/projects` is request-rendered (it reads `searchParams`); invalid `?kind=`/`?page=` are real 404s (D33, D35).
 - The admin tree is fully dynamic, `no-store`, nonce-CSP.
 - Sanity reads: plain `fetch` to the HTTP API, `perspective=published`, no CDN, `cache: 'force-cache'`, `next: { revalidate: 86400, tags: ['content:*'] }` (D26). `@sanity/client` is used only for writes, uploads and the seed.
-- Revalidation: admin Server Actions call `updateTag` for `tagsForDocument(...)` plus `revalidatePath('/sitemap.xml')` (and `/` in fixtures mode); the webhook calls `revalidateTag(tag, { expire: 0 })` (D9, D53). Build-time Sanity failures fail the build; runtime failures keep serving cache.
+- Revalidation: admin Server Actions call `updateTag` for `tagsForDocument(...)` plus `revalidatePath('/sitemap.xml')` (and the `/[locale]` layout in fixtures mode; never `/`, which would expire the prerendered global 404, D105); the webhook calls `revalidateTag(tag, { expire: 0 })` (D9, D53). Build-time Sanity failures fail the build; runtime failures keep serving cache.
 
 ## Request flow (`src/proxy.ts`)
 
-In order: (1) canonicalization (lowercase → 308); (2) **admin gate** for `/admin/**`: verify the JWT with `jose`, otherwise rewrite to a nonexistent path (a fixed path with no prerendered output, D84) so Next renders the **same global 404** as any unknown URL (D3, D19); allowed requests get the admin headers and a per-request nonce CSP; the session cookie is re-issued at most once a minute and never for Server Action posts (D51); (3) locale negotiation for `/` only: cookie → `Accept-Language` → `en`, 307 (D18). Any other unprefixed path is a real 404.
+In order: (1) canonicalization (lowercase → 308); (2) **admin gate** for `/admin/**`: verify the JWT with `jose`, otherwise rewrite to a nonexistent path (a fixed path with no prerendered output, D84) so Next serves the **same prerendered global 404** as any unknown URL (D3, D19, D105); allowed requests get the admin headers and a per-request nonce CSP; the session cookie is re-issued at most once a minute and never for Server Action posts (D51); (3) locale negotiation for `/` only: cookie → `Accept-Language` → `en`, 307 (D18). Any other unprefixed path is a real 404.
 
 ## Content layer
 

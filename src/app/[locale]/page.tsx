@@ -24,6 +24,12 @@ import { pageMetadata } from '@/lib/seo/metadata';
 import { pickDescription } from '@/lib/seo/text';
 import { absoluteUrl, localizedPath } from '@/lib/seo/urls';
 
+/**
+ * An unknown locale matches no route, so Next serves the prerendered
+ * `global-not-found.tsx` instead of rendering an empty 404 shell (D105).
+ */
+export const dynamicParams = false;
+
 async function currentLocale(): Promise<AppLocale> {
   const locale = await rootLocale();
 

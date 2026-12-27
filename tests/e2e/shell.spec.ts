@@ -72,6 +72,51 @@ test.describe('global 404', () => {
     expect(response.status()).toBe(404);
     expect(await response.text()).toContain('comando não encontrado');
   });
+
+  for (const [path, lang] of [
+    ['/nope', 'en'],
+    ['/nope/deep', 'en'],
+    ['/admin', 'en'],
+    ['/en/does-not-exist', 'en'],
+    ['/en/does/not/exist', 'en'],
+    ['/pt/nao-existe', 'pt-BR'],
+    ['/en/projects/no-such-project', 'en'],
+    ['/pt/projects/no-such-project', 'pt-BR'],
+  ] as const) {
+    test(`${path} is complete without JavaScript`, async ({ browser, request }) => {
+      const response = await request.get(path);
+      // The script payload repeats the text, so only the markup counts.
+      const markup = (await response.text()).replaceAll(/<script\b[\s\S]*?<\/script>/g, '');
+
+      expect(response.status()).toBe(404);
+      expect(markup).toContain(`<html lang="${lang}"`);
+      expect(markup.match(/<h1\b/g)).toHaveLength(1);
+      expect(markup.match(/<main\b/g)).toHaveLength(1);
+      expect(markup).toMatch(/<meta name="robots" content="noindex/);
+      expect(markup).not.toMatch(/<meta name="robots" content="index/);
+
+      const context = await browser.newContext({ javaScriptEnabled: false });
+      const page = await context.newPage();
+
+      await page.goto(path);
+      await expect(page.locator('main h1')).toBeVisible();
+      await expect(page.locator('main a')).toHaveAttribute('href', /^\/(en|pt)?$/);
+      await context.close();
+    });
+  }
+
+  test('a 404 never carries the path of an earlier request', async ({ request }) => {
+    for (const prefix of ['', '/en', '/en/projects']) {
+      const first = `first-${crypto.randomUUID()}`;
+
+      await request.get(`${prefix}/${first}`);
+
+      const second = await request.get(`${prefix}/second-${crypto.randomUUID()}`);
+
+      expect(second.status(), prefix).toBe(404);
+      expect(await second.text(), prefix).not.toContain(first);
+    }
+  });
 });
 
 for (const locale of ['en', 'pt'] as const) {

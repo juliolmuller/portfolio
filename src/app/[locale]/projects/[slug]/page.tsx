@@ -2,9 +2,10 @@ import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Image from 'next/image';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 
 import { TechIcon } from '@/components/content/tech-icon';
+import { notFoundMetadata, NotFoundPage } from '@/components/layout/localized-not-found';
 import { Markdown } from '@/components/markdown/markdown';
 import { CoverTransition } from '@/components/portfolio/cover-transition';
 import { DeviceFrame } from '@/components/portfolio/device-frame';
@@ -33,13 +34,16 @@ export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
   return routes.map((route) => ({ slug: route.slug }));
 }
 
+/**
+ * `null` when no visible project has this slug.
+ */
 async function loadProject(
   slug: string,
-): Promise<{ locale: Awaited<ReturnType<typeof currentLocale>>; project: Project }> {
+): Promise<{ locale: Awaited<ReturnType<typeof currentLocale>>; project: Project } | null> {
   const locale = await currentLocale();
   const lookup = await getContent().getProject(locale, slug);
 
-  if (lookup.status === 'missing') notFound();
+  if (lookup.status === 'missing') return null;
 
   if (lookup.status === 'moved') {
     permanentRedirect(`/${locale}/projects/${lookup.slug}`);
@@ -52,7 +56,11 @@ export async function generateMetadata({
   params,
 }: PageProps<'/[locale]/projects/[slug]'>): Promise<Metadata> {
   const { slug } = await params;
-  const { locale, project } = await loadProject(slug);
+  const loaded = await loadProject(slug);
+
+  if (!loaded) return notFoundMetadata();
+
+  const { locale, project } = loaded;
 
   return pageMetadata({
     locale,
@@ -67,7 +75,11 @@ export default async function ProjectPage({
   params,
 }: PageProps<'/[locale]/projects/[slug]'>): Promise<React.JSX.Element> {
   const { slug } = await params;
-  const { locale, project } = await loadProject(slug);
+  const loaded = await loadProject(slug);
+
+  if (!loaded) return <NotFoundPage />;
+
+  const { locale, project } = loaded;
   const content = getContent();
   const [t, tWork, tA11y, tProjects, all, skills, profile, links] = await Promise.all([
     getTranslations('project'),
