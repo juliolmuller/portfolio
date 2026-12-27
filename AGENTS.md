@@ -27,7 +27,7 @@ Bilingual (en/pt), dark-only personal portfolio: Next.js 16 App Router on Vercel
 
 `docs/archive/SPEC.md` is the original prompt, kept for history only; where it disagrees with DECISIONS.md, DECISIONS.md wins.
 
-## Commands (Bun 1.4 runs Next; Node 24 runs ESLint/Vitest/Playwright)
+## Commands (Bun 1.4 runs Next; Node 26 runs ESLint/Vitest/Playwright)
 
 ```sh
 bun install && cp .env.example .env.local   # every variable is optional (fixtures run)

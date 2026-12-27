@@ -18,7 +18,7 @@ The current shape of the system. Why it is this way (and what was tried first) i
 | Images / uploads    | `next/image`; `sharp` for uploads and fixtures                                                                                                    |
 | Analytics           | `@vercel/analytics`, cookieless, same-origin                                                                                                      |
 | Tests               | Vitest (unit), Playwright + axe (e2e: Chromium, WebKit, Firefox smoke, mobile), Lighthouse CI                                                     |
-| Runtime and tooling | Bun 1.4 (package manager, `next dev/build/start`, scripts); Node 24 for ESLint, Vitest, Playwright (D24)                                          |
+| Runtime and tooling | Bun 1.4 (package manager, `next dev/build/start`, scripts); Node 26 for ESLint, Vitest, Playwright (D24, D104)                                    |
 | Hosting             | Vercel, Bun function runtime (beta) (D11, D24)                                                                                                    |
 
 ## Source layout

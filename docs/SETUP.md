@@ -24,12 +24,12 @@ Rules that hold everywhere:
 
 ## 1. Prerequisites
 
-| Tool    | Version                              | Why                                                                     |
-| ------- | ------------------------------------ | ----------------------------------------------------------------------- |
-| Bun     | 1.4.x (`packageManager: bun@1.4.3`)  | package manager and the runtime for Next.js                             |
-| Node.js | 24.11+ and below 25 (`.nvmrc`: `24`) | ESLint, Vitest and Playwright. The Release workflow uses Node 26 (D103) |
-| Git     | any recent version                   | Husky installs a pre-commit hook (`lint-staged`)                        |
-| OpenSSL | any                                  | generating secrets (`openssl rand`)                                     |
+| Tool    | Version                              | Why                                                      |
+| ------- | ------------------------------------ | -------------------------------------------------------- |
+| Bun     | 1.4.x (`packageManager: bun@1.4.3`)  | package manager and the runtime for Next.js              |
+| Node.js | 26.13+ and below 27 (`.nvmrc`: `26`) | ESLint, Vitest, Playwright and `semantic-release` (D104) |
+| Git     | any recent version                   | Husky installs a pre-commit hook (`lint-staged`)         |
+| OpenSSL | any                                  | generating secrets (`openssl rand`)                      |
 
 Accounts: **GitHub** (repository `juliolmuller/portfolio`), **Sanity** (project `njcnsmax`, organization `ow3ahfjbr`), **Vercel**, and DNS access for `juliolmuller.com` (hosted at Hostinger, §6.6).
 
@@ -162,14 +162,14 @@ Details in [SANITY.md](./SANITY.md). Summary:
 1. **Add New → Project**, import `juliolmuller/portfolio` into the account that should own it (a personal portfolio usually belongs on the personal Hobby account).
 2. Build settings:
 
-   | Setting          | Value                                               |
-   | ---------------- | --------------------------------------------------- |
-   | Framework preset | Next.js                                             |
-   | Root directory   | `./`                                                |
-   | Install command  | from `vercel.json`: `bun install --frozen-lockfile` |
-   | Build command    | default (`bun run build`)                           |
-   | Node.js version  | 24.x                                                |
-   | Bun runtime      | from `vercel.json`: `bunVersion: "1.4.x"`           |
+   | Setting          | Value                                                |
+   | ---------------- | ---------------------------------------------------- |
+   | Framework preset | Next.js                                              |
+   | Root directory   | `./`                                                 |
+   | Install command  | from `vercel.json`: `bun install --frozen-lockfile`  |
+   | Build command    | default (`bun run build`)                            |
+   | Node.js version  | 26.x (`engines.node` in `package.json` overrides it) |
+   | Bun runtime      | from `vercel.json`: `bunVersion: "1.4.x"`            |
 
 3. **Settings → Git:** production branch `main`; every other branch (including `next`) deploys as a Preview.
 4. **Settings → Deployment Protection:** keep **Vercel Authentication** on (Standard Protection): previews, including staging, need a Vercel login; production stays public.
@@ -265,7 +265,7 @@ Self-hosting works with `bun run build && bun run start` behind a reverse proxy 
 
 **Local**
 
-- [ ] Bun 1.4 and Node 24 installed; clone inside WSL's filesystem on Windows
+- [ ] Bun 1.4 and Node 26 installed; clone inside WSL's filesystem on Windows
 - [ ] `bun install`, `.env.local` from `.env.example`
 - [ ] Content: fixtures (empty Sanity variables), or `development` with local tokens
 - [ ] Optional admin: `SESSION_SECRET` and `ADMIN_PASSWORD_HASH`
@@ -273,7 +273,7 @@ Self-hosting works with `bun run build && bun run start` behind a reverse proxy 
 
 **Staging**
 
-- [ ] Vercel project imported, production branch `main`, Node 24.x, Vercel Authentication on
+- [ ] Vercel project imported, production branch `main`, Node 26.x, Vercel Authentication on
 - [ ] Preview variables set (dataset `development`, preview tokens, own secrets)
 - [ ] `next-juliolmuller.vercel.app` assigned to branch `next`; redeployed
 - [ ] Admin works; pages carry `noindex`
