@@ -265,7 +265,7 @@ Self-hosting works with `bun run build && bun run start` behind a reverse proxy 
 
 **Local**
 
-- [ ] Bun 1.4 and Node 26 installed; clone inside WSL's filesystem on Windows
+- [ ] Bun 1.4 and Node 26.13+ (below 27) installed; clone inside WSL's filesystem on Windows
 - [ ] `bun install`, `.env.local` from `.env.example`
 - [ ] Content: fixtures (empty Sanity variables), or `development` with local tokens
 - [ ] Optional admin: `SESSION_SECRET` and `ADMIN_PASSWORD_HASH`
