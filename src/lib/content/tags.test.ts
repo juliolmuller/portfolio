@@ -1,4 +1,4 @@
-import { updateTag } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
 
 import { revalidateEverything } from '@/lib/admin/hooks';
 
@@ -22,6 +22,13 @@ describe('tagsForDocument', () => {
     revalidateEverything();
 
     expect(vi.mocked(updateTag)).toHaveBeenCalledWith(contentTags.skills);
+  });
+
+  it('leaves the global 404 out of revalidate-all', () => {
+    revalidateEverything();
+
+    expect(vi.mocked(revalidatePath)).toHaveBeenCalledWith('/[locale]', 'layout');
+    expect(vi.mocked(revalidatePath)).not.toHaveBeenCalledWith('/', 'layout');
   });
 
   it('adds the slug tag of a project', () => {

@@ -773,6 +773,17 @@ test.describe('singletons and lists', () => {
     await expect(page.getByRole('heading', { name: 'Recent changes' })).toBeVisible();
     await page.getByRole('button', { name: 'Revalidate all public pages' }).click();
     await expect(page.getByText('Public pages refreshed')).toBeVisible();
+
+    // Refreshing must not render the global 404 again: it is shared by every
+    // unknown path and would keep the path of the first visitor (D105).
+    const first = `first-${crypto.randomUUID()}`;
+
+    await page.request.get(`/${first}`);
+
+    const second = await page.request.get('/definitely-not-here');
+
+    expect(second.status()).toBe(404);
+    expect(await second.text()).not.toContain(first);
   });
 });
 
