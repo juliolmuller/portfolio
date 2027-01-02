@@ -6,14 +6,14 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { cn } from '@/lib/cn';
-import { techCategories, type TechCategory } from '@/lib/content/taxonomy';
-import { type Practice } from '@/lib/content/types';
+import { skillCategories, type SkillCategory } from '@/lib/content/taxonomy';
 import { useReducedMotionPreference } from '@/lib/motion-preference';
 
+import { countByCategory, matchesCategory } from './categories';
 import { type CloudTech } from './geoid-sphere';
 import { StackList } from './stack-list';
 import { geoidStageClassName } from './stage';
-import { type StackTech } from './types';
+import { type StackItem } from './types';
 
 const GeoidSphere = dynamic(() => import('./geoid-sphere').then((module) => module.GeoidSphere), {
   ssr: false,
@@ -21,18 +21,6 @@ const GeoidSphere = dynamic(() => import('./geoid-sphere').then((module) => modu
     <div aria-hidden="true" className={`${geoidStageClassName} rounded-[50%] bg-surface-1/40`} />
   ),
 });
-
-function toCloudTech(tech: StackTech): CloudTech {
-  return {
-    id: tech.id,
-    name: tech.name,
-    category: tech.category,
-    icon: tech.icon,
-    brandColor: tech.brandColor,
-    url: tech.url,
-    priority: tech.priority,
-  };
-}
 
 const NARROW_QUERY = '(max-width: 767px)';
 
@@ -57,11 +45,11 @@ function useMobileCull(technologies: CloudTech[]): CloudTech[] {
 }
 
 export function TechCloudShell({
-  technologies,
-  practices,
+  items,
+  cloudItems,
 }: {
-  practices: Practice[];
-  technologies: StackTech[];
+  cloudItems: CloudTech[];
+  items: StackItem[];
 }): React.JSX.Element {
   const t = useTranslations('stack');
   const reduced = useReducedMotionPreference();
@@ -71,20 +59,21 @@ export function TechCloudShell({
     () => false,
   );
   const [failed, setFailed] = useState(false);
-  const [category, setCategory] = useState<null | TechCategory>(null);
+  const [category, setCategory] = useState<null | SkillCategory>(null);
   const [selected, setSelected] = useState<CloudTech | null>(null);
   const [near, setNear] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
-  const showCloud = isClient && !reduced && !failed;
-
-  const cloudTechs = useMemo(() => technologies.map(toCloudTech), [technologies]);
-  const visibleCloud = useMobileCull(cloudTechs);
+  const visibleCloud = useMobileCull(cloudItems);
+  // An empty cloud (no skill is `inCloud`, or the phone cull removed them all)
+  // would hide the List and show a blank stage, so fall back to the List.
+  const showCloud = isClient && !reduced && !failed && visibleCloud.length > 0;
 
   const categoryLabels = Object.fromEntries(
-    techCategories.map((key) => [key, t(`categories.${key}`)]),
-  ) as Record<TechCategory, string>;
+    skillCategories.map((key) => [key, t(`categories.${key}`)]),
+  ) as Record<SkillCategory, string>;
 
-  const announced = selected && (!category || selected.category === category) ? selected : null;
+  const announced = selected && matchesCategory(selected, category) ? selected : null;
+  const primaryCategory = announced?.categories[0];
 
   useEffect(() => {
     if (!selected) return;
@@ -116,23 +105,9 @@ export function TechCloudShell({
     return (): void => observer.disconnect();
   }, [showCloud, near]);
 
-  const counts = useMemo(() => {
-    const map = new Map<TechCategory, number>();
-    for (const tech of visibleCloud) {
-      map.set(tech.category, (map.get(tech.category) ?? 0) + 1);
-    }
+  const counts = useMemo(() => countByCategory(visibleCloud), [visibleCloud]);
 
-    return map;
-  }, [visibleCloud]);
-
-  const list = (
-    <StackList
-      technologies={technologies}
-      practices={practices}
-      categoryLabels={categoryLabels}
-      practicesTitle={t('practicesTitle')}
-    />
-  );
+  const list = <StackList items={items} categoryLabels={categoryLabels} />;
 
   const chips = showCloud ? (
     <div
@@ -140,7 +115,7 @@ export function TechCloudShell({
       aria-label={t('filterLabel')}
       className="flex flex-wrap items-center justify-center gap-2"
     >
-      {techCategories.map((key) => {
+      {skillCategories.map((key) => {
         const count = counts.get(key) ?? 0;
 
         if (count === 0) return null;
@@ -204,7 +179,9 @@ export function TechCloudShell({
             {announced ? (
               <p>
                 <span className="text-text-1">{announced.name}</span>
-                <span className="text-text-3"> · {categoryLabels[announced.category]}</span>
+                {primaryCategory ? (
+                  <span className="text-text-3"> · {categoryLabels[primaryCategory]}</span>
+                ) : null}
                 {announced.url ? (
                   <>
                     {' '}

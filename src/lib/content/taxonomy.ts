@@ -2,7 +2,7 @@
  * Client-safe category ids. Keep this file free of zod and `server-only`.
  */
 
-export const techCategories = [
+export const skillCategories = [
   'language',
   'frontend',
   'backend',
@@ -10,9 +10,17 @@ export const techCategories = [
   'cloud',
   'integration',
   'ai',
+  'engineering',
 ] as const;
 
-export type TechCategory = (typeof techCategories)[number];
+export type SkillCategory = (typeof skillCategories)[number];
+
+/**
+ * Where a skill icon comes from (D93).
+ */
+export const iconSources = ['simple-icons', 'devicon', 'custom-svg', 'monogram'] as const;
+
+export type IconSource = (typeof iconSources)[number];
 
 /**
  * Hero title fonts, alphabetical; the module that loads them is

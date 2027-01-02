@@ -2,6 +2,7 @@ import {
   createMemoryGroqFetch,
   createSanityMemoryDataset,
 } from '../../../../tests/support/sanity-memory';
+import { sampleSkills } from '../../../../tests/support/skill-documents';
 import { createRepository } from '../create-repository';
 import { createFixtureDataset } from '../fixtures/dataset';
 import { createFixtureSource } from '../fixtures/source';
@@ -21,6 +22,9 @@ describeRepositoryContract('sanity (GROQ over an in-memory dataset)', (dataset, 
 describe('sanity adapter', () => {
   it('returns exactly what the fixtures adapter returns', async () => {
     const dataset = createFixtureDataset();
+
+    dataset.skill.push(...sampleSkills());
+
     const fixtures = createRepository(createFixtureSource(dataset));
     const sanity = createRepository(
       createSanitySource(createMemoryGroqFetch(createSanityMemoryDataset(dataset))),
@@ -42,8 +46,7 @@ describe('sanity adapter', () => {
           await repository.getProject(locale, 'orbit-dashboard'),
           await repository.getExperience(locale),
           await repository.getEducation(locale),
-          await repository.getTechnologies(locale),
-          await repository.getPractices(locale),
+          await repository.getSkills(locale),
         );
       }
 
@@ -63,11 +66,17 @@ describe('sanity adapter', () => {
       ),
     );
 
+    await repository.getProjects('en');
     await repository.getProject('en', 'orbit-dashboard');
     await repository.getExperience('en');
+    await repository.getEducation('en');
+    await repository.getSkills('en');
     expect(seen).toEqual([
-      [contentTags.projects, 'content:project:orbit-dashboard', contentTags.technologies],
-      [contentTags.experience, contentTags.technologies],
+      [contentTags.projects, contentTags.skills],
+      [contentTags.projects, 'content:project:orbit-dashboard', contentTags.skills],
+      [contentTags.experience, contentTags.skills],
+      [contentTags.education, contentTags.skills],
+      [contentTags.skills],
     ]);
   });
 });

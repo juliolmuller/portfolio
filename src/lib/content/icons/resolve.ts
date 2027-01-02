@@ -3,7 +3,7 @@ import 'server-only';
 import { type IconifyJSON } from '@iconify/types';
 import { type SimpleIcon } from 'simple-icons';
 
-import { type SvgData, type TechnologyDocument } from '../schema';
+import { type IconSource, type SkillDocument, type SvgData } from '../schema';
 import { type LinkIcon, type TechIcon } from '../types';
 import { monogramFor } from './monogram';
 import { svgBodyToPaths } from './svg-geometry';
@@ -95,29 +95,32 @@ function iconifyIcon(set: IconifyJSON, slug: string): null | SvgData {
 }
 
 /**
- * Logo for a technology: the configured source first, then a monogram. Returns
- * the source actually used so `icons:audit` can report fallbacks.
+ * Logo for a skill: the configured source first, then a monogram. Returns the
+ * source actually used so `icons:audit` can report fallbacks.
  */
 export async function resolveTechIcon(
-  tech: Pick<TechnologyDocument, 'customSvg' | 'iconSlug' | 'iconSource' | 'monogram' | 'name'>,
+  skill: {
+    iconSource: IconSource;
+    name: string;
+  } & Pick<SkillDocument, 'customSvg' | 'iconSlug' | 'monogram'>,
 ): Promise<ResolvedTechIcon> {
   const monogram: ResolvedTechIcon = {
-    icon: { monogram: tech.monogram ?? monogramFor(tech.name) },
+    icon: { monogram: skill.monogram ?? monogramFor(skill.name) },
     source: 'monogram',
   };
 
-  switch (tech.iconSource) {
+  switch (skill.iconSource) {
     case 'custom-svg':
-      return tech.customSvg ? { icon: tech.customSvg, source: 'custom-svg' } : monogram;
+      return skill.customSvg ? { icon: skill.customSvg, source: 'custom-svg' } : monogram;
     case 'devicon': {
-      if (!tech.iconSlug) return monogram;
+      if (!skill.iconSlug) return monogram;
 
       const [plain, original] = await loadDevicon();
-      const fromPlain = plain ? iconifyIcon(plain, tech.iconSlug) : null;
+      const fromPlain = plain ? iconifyIcon(plain, skill.iconSlug) : null;
 
       if (fromPlain) return { icon: fromPlain, source: 'devicon-plain' };
 
-      const fromOriginal = original ? iconifyIcon(original, tech.iconSlug) : null;
+      const fromOriginal = original ? iconifyIcon(original, skill.iconSlug) : null;
 
       if (fromOriginal) return { icon: fromOriginal, source: 'devicon' };
 
@@ -126,9 +129,9 @@ export async function resolveTechIcon(
     case 'monogram':
       return monogram;
     case 'simple-icons': {
-      if (!tech.iconSlug) return monogram;
+      if (!skill.iconSlug) return monogram;
 
-      const icon = (await loadSimpleIcons()).get(tech.iconSlug);
+      const icon = (await loadSimpleIcons()).get(skill.iconSlug);
 
       if (!icon) return monogram;
 

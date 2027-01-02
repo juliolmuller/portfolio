@@ -1,17 +1,21 @@
-import { type ContentSource, type ProjectsRead } from '../create-repository';
+import {
+  type ContentSource,
+  type EducationRead,
+  type ExperienceRead,
+  type ProjectsRead,
+} from '../create-repository';
 import { contentTags } from '../tags';
 import {
   CONTACT_QUERY,
   EDUCATION_QUERY,
   EXPERIENCE_QUERY,
   FEATURED_LINKS_QUERY,
-  PRACTICES_QUERY,
   PROFILE_QUERY,
   PROJECTS_BY_SLUG_QUERY,
   PROJECTS_QUERY,
   RECOMMENDED_QUERY,
   RESUME_QUERY,
-  TECHNOLOGIES_QUERY,
+  SKILLS_QUERY,
 } from './queries';
 
 /**
@@ -27,13 +31,32 @@ function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
 function asProjectsRead(value: unknown): ProjectsRead {
-  const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  const record = asRecord(value);
 
   return {
     projects: asArray(record.projects),
-    technologies: asArray(record.technologies),
+    skills: asArray(record.skills),
   };
+}
+
+function asExperienceRead(value: unknown): ExperienceRead {
+  const record = asRecord(value);
+
+  return {
+    entries: asArray(record.entries),
+    skills: asArray(record.skills),
+  };
+}
+
+function asEducationRead(value: unknown): EducationRead {
+  const record = asRecord(value);
+
+  return { entries: asArray(record.entries), skills: asArray(record.skills) };
 }
 
 export function createSanitySource(fetchGroq: GroqFetch): ContentSource {
@@ -49,30 +72,24 @@ export function createSanitySource(fetchGroq: GroqFetch): ContentSource {
     recommendedProfiles: () => list(RECOMMENDED_QUERY, [contentTags.recommended]),
     projects: async () =>
       asProjectsRead(
-        await fetchGroq(PROJECTS_QUERY, {}, [contentTags.projects, contentTags.technologies]),
+        await fetchGroq(PROJECTS_QUERY, {}, [contentTags.projects, contentTags.skills]),
       ),
     projectsBySlug: async (slug) =>
       asProjectsRead(
         await fetchGroq(PROJECTS_BY_SLUG_QUERY, { slug }, [
           contentTags.projects,
           contentTags.project(slug),
-          contentTags.technologies,
+          contentTags.skills,
         ]),
       ),
-    experience: async (): Promise<{ entries: unknown[]; technologies: unknown[] }> => {
-      const value = await fetchGroq(EXPERIENCE_QUERY, {}, [
-        contentTags.experience,
-        contentTags.technologies,
-      ]);
-      const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-
-      return {
-        entries: asArray(record.entries),
-        technologies: asArray(record.technologies),
-      };
-    },
-    education: () => list(EDUCATION_QUERY, [contentTags.education]),
-    technologies: () => list(TECHNOLOGIES_QUERY, [contentTags.technologies]),
-    practices: () => list(PRACTICES_QUERY, [contentTags.practices]),
+    experience: async () =>
+      asExperienceRead(
+        await fetchGroq(EXPERIENCE_QUERY, {}, [contentTags.experience, contentTags.skills]),
+      ),
+    education: async () =>
+      asEducationRead(
+        await fetchGroq(EDUCATION_QUERY, {}, [contentTags.education, contentTags.skills]),
+      ),
+    skills: () => list(SKILLS_QUERY, [contentTags.skills]),
   };
 }

@@ -62,7 +62,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # claude[bot]: the issue workflow opens PRs as the Claude App.
           # coderabbitai[bot]: CodeRabbit may be the actor of PR events (labels,
-          # autofix pushes). The job `if:` still limits which PRs are reviewed (D93).
+          # autofix pushes). The job `if:` still limits which PRs are reviewed (D94).
           allowed_bots: "claude[bot],coderabbitai[bot]"
           # Post every inline finding as written; do not let a classifier drop any.
           classify_inline_comments: false

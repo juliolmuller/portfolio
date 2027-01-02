@@ -7,7 +7,7 @@ name: Claude issue to PR
 #      (workflow_dispatch, input `issue`) once every blocker is completed; a
 #      dispatch re-reads the labels from the API (D92). A dispatch made by that
 #      sweep is skipped when the issue is already planned, waits on the owner or
-#      has an open PR; runs started by the owner are never skipped (D94).
+#      has an open PR; runs started by the owner are never skipped (D95).
 #   1. The owner adds the `@claude` label (work on `main`) or `@claude:next` (work
 #      on `next`) to an issue → the planner (Opus) reads the issue and the code. If anything needs a decision it posts the
 #      questions mentioning the owner and stops (label `@claude:needs-input`).
@@ -111,7 +111,7 @@ jobs:
       - name: Check blocking issues
         id: check
         # Shorter than the job timeout, so a stalled API call ends as a step failure while the
-        # restore step below still has time to run (D94).
+        # restore step below still has time to run (D95).
         timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
@@ -150,7 +150,7 @@ jobs:
             exit 0
           fi
 
-          # Idempotency (D94): a dispatch made by claude-unblock.yml never re-runs an issue that
+          # Idempotency (D95): a dispatch made by claude-unblock.yml never re-runs an issue that
           # is already planned, waits on the owner or has an open PR. A concurrency group only
           # queues runs, it does not deduplicate them. Runs started by the owner (label, comment,
           # Run workflow, re-run of a run) are never skipped, so a deliberate restart still works.
@@ -195,7 +195,7 @@ jobs:
               gh issue edit "$ISSUE" --add-label "$BLOCKED_LABEL"
             fi
             # Parking restarts the issue from scratch, so earlier progress no longer applies. Left
-            # in place, those labels would make the dispatch that releases it be skipped (D94).
+            # in place, those labels would make the dispatch that releases it be skipped (D95).
             # A failed removal fails the job after one retry instead of being ignored, because a
             # stale label would silently strand the issue; a re-run finishes the job.
             for stale in "$PLANNED_LABEL" "$WAITING_LABEL"; do
@@ -209,7 +209,7 @@ jobs:
             echo "proceed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # claude-unblock.yml removes `@claude:blocked` before it dispatches this run (D94), so a
+      # claude-unblock.yml removes `@claude:blocked` before it dispatches this run (D95), so a
       # failed gate would leave the issue orphaned. Put the label back so the next sweep retries.
       # The case this relies on is the check step timing out first (3 minutes, a step failure).
       # Running after a cancel or a job-level timeout is best effort and has not been verified.
@@ -260,7 +260,7 @@ jobs:
           # claude-unblock.yml dispatches this workflow as github-actions[bot].
           # coderabbitai[bot] is listed at the owner's request, but the gate job
           # only lets the owner start issues/issue_comment runs, so it has no
-          # effect here until that gate is widened (D93). The job gates still
+          # effect here until that gate is widened (D94). The job gates still
           # decide who may start a run; this only lets the action accept them.
           allowed_bots: "github-actions[bot],coderabbitai[bot]"
           prompt: |
@@ -476,7 +476,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -495,7 +495,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Same allow-list as the Plan step (D93).
+          # Same allow-list as the Plan step (D94).
           allowed_bots: "github-actions[bot],coderabbitai[bot]"
           prompt: |
             You are the IMPLEMENTER for ${{ github.repository }}, issue #${{ env.ISSUE }}.
@@ -757,7 +757,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Same allow-list as the Plan step (D93).
+          # Same allow-list as the Plan step (D94).
           allowed_bots: "github-actions[bot],coderabbitai[bot]"
           prompt: |
             Run exactly this command once and report its output. Do nothing else.

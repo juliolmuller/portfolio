@@ -1,6 +1,8 @@
 import { icons as lucideIcons } from 'lucide-react';
+import { createHash } from 'node:crypto';
 
 import { documentSchemas, documentTypes } from '../schema';
+import { skillRef } from './data/skills';
 import { createFixtureDataset } from './dataset';
 
 const dataset = createFixtureDataset();
@@ -19,6 +21,82 @@ function collectStrings(value: unknown, out: string[] = []): string[] {
 }
 
 describe('fixture dataset', () => {
+  it('keeps the 112 skill ids stable, so a re-seed leaves no stale documents', () => {
+    const ids = dataset.skill.map((skill) => skill.id);
+
+    expect(ids).toHaveLength(112);
+    // Golden digest of the ids in order: a new value means the development
+    // dataset needs `sanity:seed --reset`.
+    expect(createHash('sha256').update(ids.join('\n')).digest('hex')).toBe(
+      '44b481576c20b301e97ae3b3d34c5089fdd9742679a4c7b91dffb7190fa17dc8',
+    );
+  });
+
+  it('puts every skill with an icon in the cloud and the engineering ones after them', () => {
+    const cloud = dataset.skill.filter((skill) => skill.showInCloud);
+    const rest = dataset.skill.filter((skill) => !skill.showInCloud);
+
+    expect(cloud).toHaveLength(96);
+    expect(cloud.every((skill) => skill.iconSource)).toBe(true);
+    expect(rest).toHaveLength(16);
+    expect(rest.every((skill) => skill.categories.join() === 'engineering')).toBe(true);
+    expect(Math.min(...rest.map((skill) => skill.order))).toBeGreaterThan(
+      Math.max(...cloud.map((skill) => skill.order)),
+    );
+  });
+
+  it('resolves skillRef by English name and rejects unknown names', () => {
+    const solution = dataset.skill.find((skill) => skill.name.en === 'Solution architecture');
+
+    expect(skillRef('TypeScript')).toBe('skill.99609fbb-7be5-5f16-8d36-abe063d9df76');
+    expect(skillRef('Solution architecture')).toBe(solution?.id);
+    expect(() => skillRef('Nope')).toThrow('Nope');
+  });
+
+  it('resolves every project and experience skill reference', () => {
+    const skillIds = new Set(dataset.skill.map((skill) => skill.id));
+
+    for (const project of dataset.project) {
+      expect((project.skillIds ?? []).every((id) => skillIds.has(id))).toBe(true);
+    }
+
+    for (const job of dataset.experience) {
+      const jobSkills = job.skillIds ?? [];
+
+      expect(jobSkills.length).toBeGreaterThan(0);
+      expect(jobSkills.every((id) => skillIds.has(id))).toBe(true);
+    }
+  });
+
+  it('carries no technology references on projects or experience', () => {
+    for (const doc of [...dataset.project, ...dataset.experience]) {
+      expect('techIds' in doc).toBe(false);
+    }
+  });
+
+  it('links the orbit dashboard to its skills by name', () => {
+    const orbit = dataset.project.find((project) => project.slug === 'orbit-dashboard');
+
+    expect(orbit?.skillIds).toEqual(
+      ['TypeScript', 'React', 'Next.js', 'PostgreSQL', 'Redis'].map(skillRef),
+    );
+  });
+
+  it('gives education entries existing skill references', () => {
+    const skillIds = new Set(dataset.skill.map((skill) => skill.id));
+
+    for (const entry of dataset.education) {
+      expect((entry.skillIds ?? []).every((id) => skillIds.has(id))).toBe(true);
+    }
+
+    expect(dataset.education.some((entry) => (entry.skillIds ?? []).length > 1)).toBe(true);
+    expect(
+      dataset.education.some(
+        (entry) => entry.kind === 'certification' && (entry.skillIds ?? []).length > 0,
+      ),
+    ).toBe(true);
+  });
+
   it.each(documentTypes)('every %s document passes strict validation', (type) => {
     for (const document of dataset[type]) {
       const result = documentSchemas[type].safeParse(document);
@@ -57,9 +135,9 @@ describe('fixture dataset', () => {
     }
   });
 
-  it('uses only example.com links outside the technology inventory', () => {
+  it('uses only example.com links outside the skills inventory', () => {
     const urls = collectStrings(
-      documentTypes.filter((type) => type !== 'technology').map((type) => dataset[type]),
+      documentTypes.filter((type) => type !== 'skill').map((type) => dataset[type]),
     ).filter((value) => /^(?:https?:|mailto:)/.test(value));
 
     expect(urls.length).toBeGreaterThan(10);

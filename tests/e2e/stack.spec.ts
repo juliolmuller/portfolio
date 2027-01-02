@@ -4,8 +4,8 @@ import { expect, type Page, test } from '@playwright/test';
 /**
  * Hero/geoid motion keeps WebKit's actionability check from settling.
  */
-async function showStack(page: Page): Promise<void> {
-  await page.goto('/en', { waitUntil: 'domcontentloaded' });
+async function showStack(page: Page, locale: 'en' | 'pt' = 'en'): Promise<void> {
+  await page.goto(`/${locale}`, { waitUntil: 'domcontentloaded' });
   await page.locator('#stack').evaluate((el) => {
     el.scrollIntoView({ block: 'center' });
   });
@@ -20,13 +20,24 @@ test('stack list is in the first HTML', async ({ request }) => {
 
   const html = await response.text();
 
-  expect(html).toContain('Technologies I work with');
+  expect(html).toContain('Skills I work with');
+  expect(html).not.toContain('Technologies I work with');
   expect(html).toContain('TypeScript');
   expect(html).toContain('Zustand');
   expect(html).toContain('Redis');
   expect(html).toContain('REST API design');
+  expect(html).toContain('Software engineering');
+  expect(html).not.toContain('>Practices and concepts</h3>');
+  expect(html).not.toContain('id="stack-practices"');
   expect(html).not.toContain('>Cloud</button>');
   expect(html).not.toContain('>List</button>');
+});
+
+test('stack title is translated in the first HTML', async ({ request }) => {
+  const html = await (await request.get('/pt')).text();
+
+  expect(html).toContain('Habilidades com que trabalho');
+  expect(html).not.toContain('Tecnologias com que trabalho');
 });
 
 test('cloud hydrates and category chips dim the geoid', async ({ page }) => {
@@ -53,10 +64,10 @@ test('cloud hydrates and category chips dim the geoid', async ({ page }) => {
     .poll(async () =>
       page.evaluate(() => {
         const unmatched = document.querySelector(
-          '[data-cloud-item][data-category]:not([data-category="language"])',
+          '[data-cloud-item][data-categories]:not([data-categories~="language"])',
         ) as HTMLElement | null;
         const matched = document.querySelector(
-          '[data-cloud-item][data-category="language"][data-interactive]',
+          '[data-cloud-item][data-categories~="language"][data-interactive]',
         ) as HTMLElement | null;
 
         if (!unmatched) return 'missing-unmatched';
@@ -84,6 +95,20 @@ test('cloud hydrates and category chips dim the geoid', async ({ page }) => {
     )
     .toBe('ok');
 });
+
+// The chip's accessible name comes from `stack.filterChip`, which now counts
+// skills (#75); the visible text is only the category and the number.
+for (const [locale, count] of [
+  ['en', /\d+ skills?$/],
+  ['pt', /\d+ habilidades?$/],
+] as const) {
+  test(`category chips count skills in ${locale}`, async ({ page }) => {
+    await showStack(page, locale);
+    await expect(
+      page.locator('#stack').getByRole('toolbar').getByRole('button').first(),
+    ).toHaveAccessibleName(count);
+  });
+}
 
 test('reduced motion keeps the list', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -137,4 +162,22 @@ test('tap on a front icon announces its name', async ({ page }, info) => {
   expect(name).toBeTruthy();
   await page.locator(`[data-cloud-item="${id}"]`).tap({ force: true });
   await expect(page.locator('#stack [aria-live="polite"]')).toContainText(name ?? '');
+});
+
+/**
+ * Guard for the cloud switching to skills (#74): whatever logo URLs the stack
+ * draws must resolve, whichever collection they come from.
+ */
+test('every logo the stack requests resolves', async ({ page }) => {
+  const statuses: number[] = [];
+
+  page.on('response', (response) => {
+    if (response.url().includes('/tech-icons/')) statuses.push(response.status());
+  });
+  await showStack(page);
+  await expect(page.locator('[data-cloud-item]').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+
+  expect(statuses.length).toBeGreaterThan(0);
+  expect(statuses.filter((status) => status >= 400)).toEqual([]);
 });

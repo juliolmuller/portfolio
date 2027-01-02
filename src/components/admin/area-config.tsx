@@ -2,13 +2,19 @@ import { type ComponentType } from 'react';
 
 import { type AdminDoc } from '@/lib/content/admin';
 
+import { isSkillCategory, skillCategoryLabels } from './category-labels';
 import { EducationForm, ExperienceForm, type Option } from './forms/career';
 import { ContactForm, ProfileForm, ResumeForm } from './forms/identity';
 import { LinkForm, RecommendedForm } from './forms/people';
 import { ProjectForm } from './forms/project';
-import { PracticeForm, TechnologyForm } from './forms/stack';
+import { SkillForm } from './forms/skills';
 
 type Values = Record<string, unknown>;
+
+export interface FormOptions {
+  ownerOptions: Record<'education' | 'experience' | 'project', Option[]>;
+  skillOptions: Option[];
+}
 
 export interface AreaConfig {
   cells(doc: AdminDoc): string[];
@@ -21,13 +27,21 @@ export interface AreaConfig {
    */
   defaults(): Values;
   filterColumns?: number[];
-  Form: ComponentType<{ techOptions: Option[] }>;
+  Form: ComponentType<FormOptions>;
   hasFeatured?: boolean;
   /**
    * Text to type before deleting, and the editor title.
    */
   name(doc: AdminDoc): string;
-  needsTechnologies?: boolean;
+  /**
+   * The form picks the projects, jobs and education entries that use a skill:
+   * the page loads `ownerOptions`.
+   */
+  needsSkillOwners?: boolean;
+  /**
+   * The form picks skills: the page loads `skillOptions`.
+   */
+  needsSkills?: boolean;
 }
 
 const blank = (): { en: string; pt: string } => ({ en: '', pt: '' });
@@ -37,6 +51,18 @@ const blank = (): { en: string; pt: string } => ({ en: '', pt: '' });
  */
 const en = (doc: AdminDoc, field: string): string =>
   String((doc[field] as { en?: string } | undefined)?.en ?? '');
+
+const categoriesCell = (doc: AdminDoc): string => {
+  const value = doc['categories'];
+
+  if (!Array.isArray(value)) return '';
+
+  return value
+    .map(String)
+    .map((key) => (isSkillCategory(key) ? skillCategoryLabels[key] : key))
+    .join(', ');
+};
+
 const str = (doc: AdminDoc, field: string): string => String(doc[field] ?? '');
 
 export const AREA_CONFIG: Record<string, AreaConfig> = {
@@ -109,12 +135,12 @@ export const AREA_CONFIG: Record<string, AreaConfig> = {
       status: 'live',
       featured: false,
       visible: true,
-      techIds: [],
+      skillIds: [],
       gallery: [],
       highlights: [blank(), blank(), blank()],
     }),
     Form: ProjectForm,
-    needsTechnologies: true,
+    needsSkills: true,
   },
 
   experience: {
@@ -130,12 +156,12 @@ export const AREA_CONFIG: Record<string, AreaConfig> = {
     defaults: () => ({
       location: blank(),
       roles: [{ title: blank(), start: '', summary: blank(), bullets: [] }],
-      techIds: [],
+      skillIds: [],
       collapsedByDefault: false,
       visible: true,
     }),
     Form: ExperienceForm,
-    needsTechnologies: true,
+    needsSkills: true,
   },
 
   education: {
@@ -143,29 +169,29 @@ export const AREA_CONFIG: Record<string, AreaConfig> = {
     filterColumns: [1],
     cells: (doc) => [en(doc, 'title'), str(doc, 'kind'), str(doc, 'institution')],
     name: (doc) => en(doc, 'title'),
-    defaults: () => ({ kind: 'degree', title: blank(), visible: true }),
+    defaults: () => ({ kind: 'degree', title: blank(), skillIds: [], visible: true }),
     Form: EducationForm,
+    needsSkills: true,
   },
 
-  technologies: {
-    columns: ['Name', 'Category', 'Prominence'],
-    filterColumns: [1],
-    cells: (doc) => [str(doc, 'name'), str(doc, 'category'), str(doc, 'priority')],
-    name: (doc) => str(doc, 'name'),
+  skills: {
+    columns: ['Name', 'Categories', 'In cloud'],
+    filterColumns: [2],
+    cells: (doc) => [
+      en(doc, 'name'),
+      categoriesCell(doc),
+      doc['showInCloud'] === true && doc['iconSource'] ? 'Yes' : 'No',
+    ],
+    name: (doc) => en(doc, 'name'),
     defaults: () => ({
-      category: 'frontend',
-      iconSource: 'monogram',
+      name: blank(),
+      categories: [],
+      showInCloud: false,
       priority: 2,
       visible: true,
+      usage: { project: [], experience: [], education: [] },
     }),
-    Form: TechnologyForm,
-  },
-
-  practices: {
-    columns: ['Practice'],
-    cells: (doc) => [en(doc, 'label')],
-    name: (doc) => en(doc, 'label'),
-    defaults: () => ({ label: blank(), visible: true }),
-    Form: PracticeForm,
+    Form: SkillForm,
+    needsSkillOwners: true,
   },
 };

@@ -1,5 +1,6 @@
-import { type DocumentInput, type TechCategory } from '../../schema';
-import { meta } from '../helpers';
+import { type LocalizedText, type SkillCategory, type SkillInput } from '../../schema';
+import { FIXTURE_UPDATED_AT, L } from '../helpers';
+import { legacySkillId } from '../ids';
 
 type Icon =
   | { iconSlug: string; iconSource: 'devicon' }
@@ -28,12 +29,13 @@ const monogram = (text?: string): Icon => ({
 });
 
 /**
- * Prototype `techs-cloud` inventory (D37) plus Appendix C items that still
- * resolve in Simple Icons / Devicon. VBA uses Devicon `visualbasic`. Excel,
- * Power BI, SharePoint, VS Code and GPT stay monograms (SVGL marks are
- * gradients, masks or evenodd — the sanitizer cannot keep them).
+ * Skills with a logo, all in the cloud, by category: the prototype
+ * `techs-cloud` inventory (D37) plus Appendix C items that still resolve in
+ * Simple Icons / Devicon. VBA uses Devicon `visualbasic`. Excel, Power BI,
+ * SharePoint, VS Code and GPT stay monograms (SVGL marks are gradients, masks
+ * or evenodd — the sanitizer cannot keep them).
  */
-const inventory: Record<TechCategory, Entry[]> = {
+const inventory: Record<Exclude<SkillCategory, 'engineering'>, Entry[]> = {
   language: [
     {
       name: 'JavaScript',
@@ -588,13 +590,47 @@ const inventory: Record<TechCategory, Entry[]> = {
   ],
 };
 
-export const technologies: Array<DocumentInput<'technology'>> = Object.entries(inventory).flatMap(
+/**
+ * Software engineering skills: no icon, so never in the cloud.
+ */
+const engineering: LocalizedText[] = [
+  L('REST API design', 'Design de APIs REST'),
+  L('Clean Architecture', 'Clean Architecture'),
+  L('SOLID', 'SOLID'),
+  L('Domain-Driven Design', 'Domain-Driven Design (DDD)'),
+  L('Microservices', 'Microsserviços'),
+  L('Microfrontends', 'Microfrontends'),
+  L('Design systems', 'Design systems'),
+  L('Observability', 'Observabilidade'),
+  L('CI/CD', 'CI/CD'),
+  L('Spec-driven development', 'Desenvolvimento guiado por especificação'),
+  L('LLMs and AI', 'LLMs e IA'),
+  L('Payment APIs and systems', 'APIs e sistemas de pagamento'),
+  L('Solution architecture', 'Arquitetura de soluções'),
+  L('Tech leadership', 'Liderança técnica'),
+  L('Open source contribution', 'Contribuição para open source'),
+  L('Automation', 'Automação'),
+];
+
+/**
+ * Sorts them after every skill with a logo, as the migration does (D93).
+ */
+const ENGINEERING_ORDER = 100_000;
+
+const stored = { rev: 'fixture', updatedAt: FIXTURE_UPDATED_AT, isFixture: true };
+
+/**
+ * Names are proper nouns, so both languages share them.
+ */
+const withLogo: SkillInput[] = Object.entries(inventory).flatMap(
   ([category, entries], categoryIndex) =>
     entries.map((entry, index) => ({
-      ...meta('technology', entry.name),
-      name: entry.name,
-      category: category as TechCategory,
+      ...stored,
+      id: legacySkillId('technology', entry.name),
+      name: L(entry.name, entry.name),
+      categories: [category as SkillCategory],
       ...entry.icon,
+      showInCloud: true,
       priority: entry.priority,
       url: entry.url,
       ...(entry.brandColor ? { brandColor: entry.brandColor } : {}),
@@ -602,3 +638,30 @@ export const technologies: Array<DocumentInput<'technology'>> = Object.entries(i
       visible: true,
     })),
 );
+
+const withoutLogo: SkillInput[] = engineering.map((name, index) => ({
+  ...stored,
+  id: legacySkillId('practice', name.en),
+  name,
+  categories: ['engineering'],
+  showInCloud: false,
+  priority: 2,
+  order: ENGINEERING_ORDER + (index + 1) * 10,
+  visible: true,
+}));
+
+export const skills: SkillInput[] = [...withLogo, ...withoutLogo];
+
+const idByName = new Map(skills.map((skill) => [skill.name.en, skill.id]));
+
+/**
+ * Id of a fixture skill by its English name, for fixture references. Throws on
+ * an unknown name so a typo fails at load time instead of dangling.
+ */
+export function skillRef(name: string): string {
+  const id = idByName.get(name);
+
+  if (!id) throw new Error(`Unknown fixture skill "${name}"`);
+
+  return id;
+}

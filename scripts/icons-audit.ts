@@ -1,7 +1,7 @@
 /**
- * Resolves the icon of every seeded technology and fails when one configured to
- * come from an icon package falls back to a monogram (§2, D13). Writes a
- * contact sheet to `.cache/icons-audit.{html,png}` for visual review.
+ * Resolves the icon of every seeded skill that has one and fails when one
+ * configured to come from an icon package falls back to a monogram (§2, D13).
+ * Writes a contact sheet to `.cache/icons-audit.{html,png}` for visual review.
  *
  * Bun run icons:audit.
  */
@@ -20,25 +20,24 @@ const escapeXml = (value: string): string =>
   value.replace(/[<>&"]/g, (char) => `&#${char.charCodeAt(0)};`);
 
 async function main(): Promise<void> {
-  const technologies = createFixtureDataset().technology;
+  const skills = createFixtureDataset().skill.flatMap(({ iconSource, ...skill }) =>
+    iconSource ? [{ ...skill, iconSource, name: skill.name.en }] : [],
+  );
   const rows = await Promise.all(
-    technologies.map(async (tech) => ({
-      tech,
-      resolved: await resolveTechIcon(tech),
-    })),
+    skills.map(async (skill) => ({ skill, resolved: await resolveTechIcon(skill) })),
   );
 
   const failures = rows.filter(
-    ({ tech, resolved }) => tech.iconSource !== 'monogram' && resolved.source === 'monogram',
+    ({ skill, resolved }) => skill.iconSource !== 'monogram' && resolved.source === 'monogram',
   );
 
   const width = 8;
   const cell = 150;
   const height = Math.ceil(rows.length / width);
-  const tiles = rows.map(({ tech, resolved }, index) => {
+  const tiles = rows.map(({ skill, resolved }, index) => {
     const x = (index % width) * cell;
     const y = Math.floor(index / width) * cell;
-    const color = tech.brandColor ?? resolved.defaultBrandColor ?? NEUTRAL;
+    const color = skill.brandColor ?? resolved.defaultBrandColor ?? NEUTRAL;
     const icon = resolved.icon;
     const glyph =
       'paths' in icon
@@ -49,7 +48,7 @@ async function main(): Promise<void> {
         : (offset: number, fill: string): string =>
             `<g><rect x="${x + offset}" y="${y + 24}" width="48" height="48" rx="10" fill="none" stroke="${fill}" stroke-width="2"/><text x="${x + offset + 24}" y="${y + 54}" font-family="sans-serif" font-size="15" font-weight="700" text-anchor="middle" fill="${fill}">${escapeXml(icon.monogram)}</text></g>`;
 
-    return `${glyph(18, NEUTRAL)}${glyph(84, color)}<text x="${x + cell / 2}" y="${y + 100}" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#e8eaf0">${escapeXml(tech.name)}</text><text x="${x + cell / 2}" y="${y + 118}" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#828a9f">${resolved.source}</text>`;
+    return `${glyph(18, NEUTRAL)}${glyph(84, color)}<text x="${x + cell / 2}" y="${y + 100}" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#e8eaf0">${escapeXml(skill.name)}</text><text x="${x + cell / 2}" y="${y + 118}" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#828a9f">${resolved.source}</text>`;
   });
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * cell}" height="${height * cell}"><rect width="100%" height="100%" fill="#07080b"/>${tiles.join('')}</svg>`;
 
@@ -65,15 +64,15 @@ async function main(): Promise<void> {
     bySource.set(resolved.source, (bySource.get(resolved.source) ?? 0) + 1);
   }
   console.info(
-    `Resolved ${rows.length} technologies: ${[...bySource]
+    `Resolved ${rows.length} skill icons: ${[...bySource]
       .map(([source, count]) => `${source} ${count}`)
       .join(', ')}.`,
   );
   console.info('Contact sheet: .cache/icons-audit.html (and .png)');
 
   if (failures.length > 0) {
-    for (const { tech } of failures) {
-      console.error(`✗ ${tech.name}: ${tech.iconSource} "${tech.iconSlug ?? ''}" not found`);
+    for (const { skill } of failures) {
+      console.error(`✗ ${skill.name}: ${skill.iconSource} "${skill.iconSlug ?? ''}" not found`);
     }
     process.exit(1);
   }

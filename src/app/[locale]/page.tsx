@@ -24,6 +24,12 @@ import { pageMetadata } from '@/lib/seo/metadata';
 import { pickDescription } from '@/lib/seo/text';
 import { absoluteUrl, localizedPath } from '@/lib/seo/urls';
 
+/**
+ * An unknown locale matches no route, so Next serves the prerendered
+ * `global-not-found.tsx` instead of rendering an empty 404 shell (D105).
+ */
+export const dynamicParams = false;
+
 async function currentLocale(): Promise<AppLocale> {
   const locale = await rootLocale();
 
@@ -69,29 +75,18 @@ function newest(...dates: Array<string | undefined>): string {
 export default async function HomePage(): Promise<React.JSX.Element> {
   const locale = await currentLocale();
   const content = getContent();
-  const [
-    profile,
-    contact,
-    resume,
-    links,
-    recommended,
-    projects,
-    experience,
-    education,
-    technologies,
-    practices,
-  ] = await Promise.all([
-    content.getProfile(locale),
-    content.getContact(locale),
-    content.getResume(),
-    content.getFeaturedLinks(locale),
-    content.getRecommendedProfiles(locale),
-    content.getProjects(locale),
-    content.getExperience(locale),
-    content.getEducation(locale),
-    content.getTechnologies(locale),
-    content.getPractices(locale),
-  ]);
+  const [profile, contact, resume, links, recommended, projects, experience, education, skills] =
+    await Promise.all([
+      content.getProfile(locale),
+      content.getContact(locale),
+      content.getResume(),
+      content.getFeaturedLinks(locale),
+      content.getRecommendedProfiles(locale),
+      content.getProjects(locale),
+      content.getExperience(locale),
+      content.getEducation(locale),
+      content.getSkills(locale),
+    ]);
   const featured = featuredProjects(projects);
   const listId = `${absoluteUrl(localizedPath(locale))}#work`;
   const nextSection = profile ? 'about' : 'stack';
@@ -100,7 +95,7 @@ export default async function HomePage(): Promise<React.JSX.Element> {
     websiteNode(locale),
     ...(profile
       ? [
-          personNode({ locale, profile, links, technologies, practices }),
+          personNode({ locale, profile, links, skills }),
           profilePageNode(
             locale,
             newest(
@@ -119,14 +114,14 @@ export default async function HomePage(): Promise<React.JSX.Element> {
       <JsonLd data={jsonLd} />
       <Hero profile={profile} nextSection={nextSection} />
       {profile ? <About locale={locale} profile={profile} /> : null}
-      {technologies.length > 0 ? <Stack technologies={technologies} practices={practices} /> : null}
-      {featured.length > 0 ? <Work projects={featured} technologies={technologies} /> : null}
+      {skills.length > 0 ? <Stack skills={skills} /> : null}
+      {featured.length > 0 ? <Work projects={featured} skills={skills} /> : null}
       {experience.length > 0 || education.length > 0 ? (
         <Resume
           locale={locale}
           experience={experience}
           education={education}
-          technologies={technologies}
+          skills={skills}
           resume={resume}
           links={links}
         />

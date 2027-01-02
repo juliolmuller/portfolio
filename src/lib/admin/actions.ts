@@ -2,23 +2,20 @@
 
 import { requireAdmin } from '@/lib/auth/session';
 import { type LinkIcon, type TechIcon } from '@/lib/content';
-import {
-  type DeleteOutcome,
-  type FlagOutcome,
-  type SaveOutcome,
-} from '@/lib/content/admin/service';
+import { type DeleteOutcome, type FlagOutcome } from '@/lib/content/admin/service';
 import { resolveLinkIconDetailed, resolveTechIcon } from '@/lib/content/icons/resolve';
-import { type DocumentType, documentTypes } from '@/lib/content/schema';
+import { type DocumentType, isDocumentType } from '@/lib/content/schema';
 
 import { revalidateEverything } from './hooks';
 import { type IconHit, type IconSearchSource, lucideIconExists, searchIcons } from './icons';
 import { getAdminService } from './service';
+import { type EditorSaveOutcome, saveSkillWithUsage } from './skill-save';
 import { sanitizeSvg, type SvgResult } from './upload/svg';
 
 function asType(type: string): DocumentType {
-  if (!(documentTypes as string[]).includes(type)) throw new Error('Unknown type');
+  if (!isDocumentType(type)) throw new Error('Unknown type');
 
-  return type as DocumentType;
+  return type;
 }
 
 export async function saveDocumentAction(
@@ -26,10 +23,16 @@ export async function saveDocumentAction(
   id: null | string,
   values: unknown,
   rev?: string,
-): Promise<SaveOutcome> {
+  usageBaseline?: unknown,
+): Promise<EditorSaveOutcome> {
   await requireAdmin();
 
-  return getAdminService().save(asType(type), id, values, rev);
+  const documentType = asType(type);
+  const service = getAdminService();
+
+  return documentType === 'skill'
+    ? saveSkillWithUsage(service, id, values, rev, usageBaseline)
+    : service.save(documentType, id, values, rev);
 }
 
 export async function deleteDocumentAction(

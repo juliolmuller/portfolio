@@ -1,6 +1,6 @@
 # juliolmuller.com
 
-Personal portfolio of Julio L. Muller, Senior Full Stack Software Engineer in Curitiba, Brazil. Bilingual (English and Brazilian Portuguese), dark only, server-rendered, with a working terminal, a 3D technology cloud and a private admin reachable only from that terminal.
+Personal portfolio of Julio L. Muller, Senior Full Stack Software Engineer in Curitiba, Brazil. Bilingual (English and Brazilian Portuguese), dark only, server-rendered, with a working terminal, a 3D skills cloud and a private admin reachable only from that terminal.
 
 The initial content is fictional demo data; [docs/USAGE.md](docs/USAGE.md) explains how to replace it.
 
@@ -8,13 +8,13 @@ The initial content is fictional demo data; [docs/USAGE.md](docs/USAGE.md) expla
 
 - **Public site:** Home (hero, about, stack, selected work, resume, contact, recommended people), `/projects` with a crawlable filter and pagination, project pages with a gallery lightbox, a resume PDF route and an accessibility statement, all in `/en` and `/pt`.
 - **Terminal:** a windowed shell (`Ctrl/Cmd + /`) that knows the site (`help`, `ls`, `cd`, `cat`, `open`, `goto`, `lang`, `projects`, `resume`, `neofetch`, `git log`, a few harmless easter eggs…), with history and Tab completion. It can be moved, resized, snapped, minimized and maximized, and becomes a bottom sheet on phones.
-- **Technology cloud:** a rotating geoid of logos with category filters; the List view is the no-JS, reduced-motion and screen-reader equivalent.
+- **Skills cloud:** a rotating geoid of skill logos with category filters; the List view (every visible skill, with or without a logo) is the no-JS, reduced-motion and screen-reader equivalent.
 - **Admin:** `su julio` in the terminal opens a session for `/admin`, where every piece of content is edited. Anonymous requests get the same 404 as any unknown URL.
 - **Quality bar:** WCAG 2.2 AA, maximal SEO, strict security headers, no third-party requests or visitor cookies (only cookieless same-origin Vercel Web Analytics).
 
 ## Stack
 
-Next.js 16.4 (App Router, Turbopack, `src/proxy.ts`) · React 19.3 · TypeScript 6.0 · Tailwind CSS 4.3 · next-intl 4 · Motion 14 · Sanity (server-only) or in-memory fixtures · zod 4 · `jose` sessions · Vitest, Playwright + axe, Lighthouse CI · Bun 1.4 (package manager and Next runtime), Node 24 (ESLint, Vitest, Playwright) · hosted on Vercel. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Next.js 16.5 (App Router, Turbopack, `src/proxy.ts`) · React 19.3 · TypeScript 6.0 · Tailwind CSS 4.3 · next-intl 4 · Motion 14 · Sanity (server-only) or in-memory fixtures · zod 4 · `jose` sessions · Vitest, Playwright + axe, Lighthouse CI · Bun 1.4 (package manager and Next runtime), Node 26 (ESLint, Vitest, Playwright) · hosted on Vercel. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Quick start
 
@@ -28,21 +28,22 @@ With no Sanity variables the site runs on fixtures. To try the admin locally set
 
 ## Scripts
 
-| Script                                          | What it does                                                                                   |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `dev` / `build` / `start`                       | Development server, production build, production server                                        |
-| `lint`, `typecheck`                             | ESLint (incl. Prettier formatting, zero warnings), `tsc` after route type generation           |
-| `test`, `test:watch`                            | Vitest unit tests                                                                              |
-| `test:e2e`                                      | Playwright against the production build on port 3100 (run `build` first)                       |
-| `check:seo`                                     | Crawl of every sitemap URL with JavaScript off, plus admin and API header checks               |
-| `check:bundle`                                  | First-load and lazy-chunk budgets, admin isolation, server-only secret leaks (after `build`)   |
-| `lhci`                                          | Lighthouse CI on Home, `/projects` and a detail page in both locales                           |
-| `i18n:check`, `icons:audit`                     | Catalog/fixture parity; every technology resolves to an icon or a deliberate monogram          |
-| `audit:deps`, `update`                          | `bun audit` at high severity; upgrade everything to latest (keeps ESLint 9 and TypeScript 6.0) |
-| `admin:hash`                                    | Prints an `ADMIN_PASSWORD_HASH` for a password                                                 |
-| `admin:smoke`                                   | Write-path smoke test against the Sanity `development` dataset (never production)              |
-| `sanity:seed`, `sanity:schema`, `content:smoke` | Seed a dataset with the fictional data, print the schema, read-path smoke test                 |
-| `fixtures:generate`                             | Regenerates the fixture images and metadata                                                    |
+| Script                                          | What it does                                                                                                                                   |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dev` / `build` / `start`                       | Development server, production build, production server                                                                                        |
+| `lint`, `typecheck`                             | ESLint (incl. Prettier formatting, zero warnings), `tsc` after route type generation                                                           |
+| `test`, `test:watch`                            | Vitest unit tests                                                                                                                              |
+| `test:e2e`                                      | Playwright against the production build on port 3100 (run `build` first)                                                                       |
+| `check:seo`                                     | Crawl of every sitemap URL with JavaScript off, plus admin and API header checks                                                               |
+| `check:bundle`                                  | First-load and lazy-chunk budgets, admin isolation, server-only secret leaks (after `build`)                                                   |
+| `lhci`                                          | Lighthouse CI on Home, `/projects` and a detail page in both locales                                                                           |
+| `i18n:check`, `icons:audit`                     | Catalog/fixture parity; every skill in the cloud resolves to an icon or a deliberate monogram                                                  |
+| `audit:deps`, `update`                          | `bun audit` at high severity; upgrade everything to latest (keeps ESLint 9 and TypeScript 6.0)                                                 |
+| `admin:hash`                                    | Prints an `ADMIN_PASSWORD_HASH` for a password                                                                                                 |
+| `admin:smoke`                                   | Write-path smoke test against the Sanity `development` dataset (never production)                                                              |
+| `skills:migrate`                                | Copy technologies and practices into skills and link them (dry run by default; `--apply`, `--check`, `--unset-legacy-refs`, `--delete-legacy`) |
+| `sanity:seed`, `sanity:schema`, `content:smoke` | Seed a dataset with the fictional data, print the schema, read-path smoke test                                                                 |
+| `fixtures:generate`                             | Regenerates the fixture images and metadata                                                                                                    |
 
 Visual snapshots run in CI; locally use `VISUAL=1 bun run test:e2e visual.spec.ts`.
 

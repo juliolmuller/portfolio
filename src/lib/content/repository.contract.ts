@@ -1,11 +1,13 @@
 import { owner } from '@/config/site';
 
 import { createRecordingLogger } from '../../../tests/support/content-logger';
+import { sampleSkills } from '../../../tests/support/skill-documents';
+import { skillRef } from './fixtures/data/skills';
 import { createFixtureDataset, type FixtureDataset } from './fixtures/dataset';
-import { techId } from './fixtures/ids';
+import { fixtureId } from './fixtures/ids';
 import { type ContentLogger } from './log';
 import { type ContentRepository } from './repository';
-import { contentLocales, techCategories } from './schema';
+import { contentLocales, skillCategories } from './schema';
 
 export type RepositoryFactory = (
   dataset: FixtureDataset,
@@ -118,11 +120,11 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       expect(projects.every((project) => !('body' in project))).toBe(true);
       expect(projects.find((p) => p.slug === 'invoice-bot')?.cover).toBe(undefined);
 
-      const technologyIds = new Set(
-        (await repository.getTechnologies('en')).map((tech) => tech.id),
-      );
+      expect(projects.every((project) => !('techIds' in project))).toBe(true);
+
+      const skillIds = new Set((await repository.getSkills('en')).map((skill) => skill.id));
       for (const project of projects) {
-        expect(project.techIds.every((id) => technologyIds.has(id))).toBe(true);
+        expect(project.skillIds.every((id) => skillIds.has(id))).toBe(true);
       }
     });
 
@@ -137,7 +139,10 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
 
         expect(lookup.project.gallery).toHaveLength(3);
         expect(lookup.project.gallery[0]?.caption).toBeTruthy();
-        expect(lookup.project.techIds).toHaveLength(5);
+        expect('techIds' in lookup.project).toBe(false);
+        expect(lookup.project.skillIds).toEqual(
+          ['TypeScript', 'React', 'Next.js', 'PostgreSQL', 'Redis'].map(skillRef),
+        );
         expect(wordCount(lookup.project.body ?? '')).toBeGreaterThanOrEqual(400);
       }
     });
@@ -178,6 +183,10 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
       expect(entries[0]?.roles[0]?.end).toBeUndefined();
       expect(entries[2]?.collapsedByDefault).toBe(true);
       expect(entries[0]?.roles[0]?.title).toBe('Engenheiro Full Stack Sênior');
+      expect(entries.every((entry) => !('techIds' in entry))).toBe(true);
+      expect(entries[0]?.skillIds).toEqual(
+        ['TypeScript', 'React', 'Next.js', 'Node.js', 'PostgreSQL', 'AWS', 'Docker'].map(skillRef),
+      );
     });
 
     it('lists education entries', async () => {
@@ -189,27 +198,99 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
         'certification',
         'certification',
       ]);
+      expect(entries.every((entry) => Array.isArray(entry.skillIds))).toBe(true);
+      expect(entries[0]?.skillIds).toEqual([
+        skillRef('SQL'),
+        skillRef('SOLID'),
+        skillRef('Solution architecture'),
+      ]);
     });
 
-    it('resolves all seeded technologies with icons (D37)', async () => {
+    it('lists visible skills with resolved icons and cloud flags', async () => {
+      const { repository } = setup((dataset) => {
+        dataset.skill = sampleSkills();
+      });
+      const skills = await repository.getSkills('en');
+
+      expect(skills.map((skill) => skill.id)).toEqual([
+        fixtureId('skill', 'Sample React'),
+        fixtureId('skill', 'Sample code review'),
+      ]);
+
+      const [react, review] = skills;
+
+      expect(react?.icon && 'paths' in react.icon && react.icon.paths.length).toBeGreaterThan(0);
+      expect(react?.brandColor).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(react?.inCloud).toBe(true);
+      expect(react?.categories).toEqual(['frontend']);
+      expect(react?.priority).toBe(1);
+
+      expect(review).not.toHaveProperty('icon');
+      expect(review).not.toHaveProperty('brandColor');
+      expect(review?.inCloud).toBe(false);
+      expect(review?.url).toBe('https://example.com/code-review');
+      expect(review?.priority).toBe(2);
+
+      expect((await repository.getSkills('pt'))[1]?.name).toBe('Revisão de código');
+    });
+
+    it('drops brandColor from a skill without an icon', async () => {
+      const { repository } = setup((dataset) => {
+        const [first] = sampleSkills();
+
+        if (first) {
+          dataset.skill = [{ ...first, iconSource: undefined, brandColor: '#112233' }];
+        }
+      });
+      const [skill] = await repository.getSkills('en');
+
+      expect(skill).not.toHaveProperty('icon');
+      expect(skill).not.toHaveProperty('brandColor');
+    });
+
+    it('skips and logs an invalid skill', async () => {
+      const { repository, logger } = setup((dataset) => {
+        const [first, second] = sampleSkills();
+
+        if (first && second) dataset.skill = [first, { ...second, categories: [] }];
+      });
+      const ids = (await repository.getSkills('en')).map((skill) => skill.id);
+
+      expect(ids).toEqual([fixtureId('skill', 'Sample React')]);
+      expect(
+        logger.warnings.find((entry) => entry.event === 'invalid-document')?.details,
+      ).toMatchObject({
+        type: 'skill',
+      });
+    });
+
+    it('resolves every seeded skill copy and the cloud set (D37, D93)', async () => {
       const { repository } = setup();
-      const technologies = await repository.getTechnologies('en');
+      const skills = await repository.getSkills('en');
+      const cloud = skills.filter((skill) => skill.inCloud);
 
-      expect(technologies).toHaveLength(96);
+      expect(skills).toHaveLength(112);
+      expect(cloud).toHaveLength(96);
+      expect(
+        [1, 2, 3].map((priority) => cloud.filter((skill) => skill.priority === priority).length),
+      ).toEqual([21, 28, 47]);
 
-      const byPriority = [1, 2, 3].map(
-        (priority) => technologies.filter((tech) => tech.priority === priority).length,
+      for (const skill of cloud) {
+        if (skill.icon && 'paths' in skill.icon) {
+          expect(skill.icon.paths.length).toBeGreaterThan(0);
+        }
+
+        expect(skill.brandColor ?? '#000000').toMatch(/^#[0-9a-f]{6}$/i);
+      }
+
+      const counts = Object.fromEntries(
+        skillCategories.map((category) => [
+          category,
+          skills.filter((skill) => skill.categories[0] === category).length,
+        ]),
       );
 
-      expect(byPriority).toEqual([21, 28, 47]);
-      expect(
-        Object.fromEntries(
-          techCategories.map((category) => [
-            category,
-            technologies.filter((tech) => tech.category === category).length,
-          ]),
-        ),
-      ).toEqual({
+      expect(counts).toEqual({
         language: 15,
         frontend: 17,
         backend: 17,
@@ -217,51 +298,81 @@ export function describeRepositoryContract(name: string, factory: RepositoryFact
         cloud: 16,
         integration: 15,
         ai: 6,
+        engineering: 16,
       });
+      expect(
+        skills
+          .filter((skill) => skill.icon && 'monogram' in skill.icon)
+          .map((skill) => skill.name)
+          .sort(),
+      ).toEqual(['Excel / Power Query', 'GPT', 'Power BI', 'SharePoint', 'VS Code']);
 
-      const monograms = technologies
-        .filter((tech) => 'monogram' in tech.icon)
-        .map((tech) => tech.name)
-        .sort();
+      const engineering = skills.filter((skill) => skill.categories[0] === 'engineering');
 
-      expect(monograms).toEqual([
-        'Excel / Power Query',
-        'GPT',
-        'Power BI',
-        'SharePoint',
-        'VS Code',
-      ]);
-      for (const tech of technologies) {
-        if ('paths' in tech.icon) {
-          expect(tech.icon.paths.length).toBeGreaterThan(0);
-        }
-
-        expect(tech.brandColor ?? '#000000').toMatch(/^#[0-9a-f]{6}$/i);
+      for (const skill of engineering) {
+        expect(skill).not.toHaveProperty('icon');
+        expect(skill.inCloud).toBe(false);
       }
+      expect(skills.slice(96)).toEqual(engineering);
+
+      const ptEngineering = (await repository.getSkills('pt')).filter(
+        (skill) => skill.categories[0] === 'engineering',
+      );
+
+      expect(ptEngineering.map((skill) => skill.name)).toContain('Microsserviços');
     });
 
-    it('lists practices', async () => {
-      const { repository } = setup();
-      const practices = await repository.getPractices('pt');
-
-      expect(practices).toHaveLength(16);
-      expect(practices[4]?.label).toBe('Microsserviços');
-    });
-
-    it('drops references to hidden technologies', async () => {
-      const { repository } = setup((dataset) => {
-        const react = dataset.technology.find((tech) => tech.id === techId('React'));
-
-        if (react) react.visible = false;
+    it('drops references to hidden skills', async () => {
+      const react = skillRef('React');
+      const solid = skillRef('SOLID');
+      const { repository, logger } = setup((dataset) => {
+        for (const skill of dataset.skill) {
+          if (skill.id === react || skill.id === solid) skill.visible = false;
+        }
       });
-      const technologies = await repository.getTechnologies('en');
-
-      expect(technologies.map((tech) => tech.name)).not.toContain('React');
-
       const [orbit] = await repository.getProjects('en');
+      const lookup = await repository.getProject('en', 'orbit-dashboard');
+      const [lumen] = await repository.getExperience('en');
+      const [degree] = await repository.getEducation('en');
 
-      expect(orbit?.techIds).not.toContain(techId('React'));
-      expect(orbit?.techIds).toHaveLength(4);
+      expect(orbit?.skillIds).not.toContain(react);
+      expect(orbit?.skillIds).toHaveLength(4);
+      expect(lookup.status === 'found' && lookup.project.skillIds).not.toContain(react);
+      expect(lookup.status === 'found' && lookup.project.skillIds).toHaveLength(4);
+      expect(lumen?.skillIds).not.toContain(react);
+      expect(lumen?.skillIds).toHaveLength(6);
+      expect(degree?.skillIds).not.toContain(solid);
+      expect(degree?.skillIds).toHaveLength(2);
+      expect(logger.warnings.filter((entry) => entry.event === 'unknown-skill')).toEqual([]);
+    });
+
+    it('drops and logs unknown skill references', async () => {
+      const missing = fixtureId('skill', 'Missing skill');
+      const { repository, logger } = setup((dataset) => {
+        for (const owner of [...dataset.project, ...dataset.experience, ...dataset.education]) {
+          owner.skillIds?.push(missing);
+        }
+      });
+      const projects = await repository.getProjects('en');
+      const lookup = await repository.getProject('en', 'orbit-dashboard');
+      const experience = await repository.getExperience('en');
+      const education = await repository.getEducation('en');
+      const [orbit] = projects;
+      const [lumen] = experience;
+      const [degree] = education;
+
+      for (const owner of [...projects, ...experience, ...education]) {
+        expect(owner.skillIds).not.toContain(missing);
+      }
+
+      expect(lookup.status === 'found' && lookup.project.skillIds).not.toContain(missing);
+
+      for (const owner of [orbit, lumen, degree]) {
+        expect(logger.warnings).toContainEqual({
+          event: 'unknown-skill',
+          details: { id: owner?.id, skillId: missing },
+        });
+      }
     });
 
     it('skips and logs an invalid document', async () => {

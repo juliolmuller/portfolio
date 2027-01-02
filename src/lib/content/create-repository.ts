@@ -2,7 +2,7 @@ import 'server-only';
 
 import { resolveLinkIcon, resolveTechIcon } from './icons/resolve';
 import { contentLogger, type ContentLogger } from './log';
-import { createTechFilter, parseCollection, parseDocument } from './pipeline';
+import { createSkillFilter, parseCollection, parseDocument } from './pipeline';
 import { type ContentRepository } from './repository';
 import {
   type ContentLocale,
@@ -20,14 +20,13 @@ import { type ImageRef, type Project, type ProjectLookup, type ProjectSummary } 
  */
 export interface ContentSource {
   contact(): Promise<unknown>;
-  education(): Promise<unknown[]>;
-  experience(): Promise<{ entries: unknown[]; technologies: unknown[] }>;
+  education(): Promise<EducationRead>;
+  experience(): Promise<ExperienceRead>;
   featuredLinks(): Promise<unknown[]>;
   readonly name: 'fixtures' | 'sanity';
-  practices(): Promise<unknown[]>;
   profile(): Promise<unknown>;
   /**
-   * Visible projects without `body` and `gallery`, plus technology refs.
+   * Visible projects without `body` and `gallery`, plus skill refs.
    */
   projects(): Promise<ProjectsRead>;
   /**
@@ -36,15 +35,28 @@ export interface ContentSource {
   projectsBySlug(slug: string): Promise<ProjectsRead>;
   recommendedProfiles(): Promise<unknown[]>;
   resume(): Promise<unknown>;
-  technologies(): Promise<unknown[]>;
+  skills(): Promise<unknown[]>;
+}
+
+export interface EducationRead {
+  entries: unknown[];
+  /**
+   * `{ id, visible }` for every skill.
+   */
+  skills: unknown[];
+}
+
+export interface ExperienceRead {
+  entries: unknown[];
+  skills: unknown[];
 }
 
 export interface ProjectsRead {
   projects: unknown[];
   /**
-   * `{ id, visible }` for every technology.
+   * `{ id, visible }` for every skill.
    */
-  technologies: unknown[];
+  skills: unknown[];
 }
 
 function pick(field: LocalizedText, locale: ContentLocale): string;
@@ -89,7 +101,7 @@ function uniqueBySlug(projects: ProjectDocument[], logger: ContentLogger): Proje
 
 function toSummary(
   project: ProjectDocument,
-  techIds: string[],
+  ids: { skillIds: string[] },
   locale: ContentLocale,
 ): ProjectSummary {
   return defined({
@@ -102,7 +114,7 @@ function toSummary(
     year: project.year,
     kind: project.kind,
     status: project.status,
-    techIds,
+    skillIds: ids.skillIds,
     cover: image(project.cover, locale),
     links: defined({ ...project.links }),
     title: pick(project.title, locale),
@@ -117,9 +129,13 @@ function toSummary(
   });
 }
 
-function toProject(project: ProjectDocument, techIds: string[], locale: ContentLocale): Project {
+function toProject(
+  project: ProjectDocument,
+  ids: { skillIds: string[] },
+  locale: ContentLocale,
+): Project {
   return defined({
-    ...toSummary(project, techIds, locale),
+    ...toSummary(project, ids, locale),
     gallery: project.gallery.map((item) =>
       defined({
         ...(image(item, locale) as ImageRef),
@@ -135,51 +151,14 @@ export function createRepository(
   logger: ContentLogger = contentLogger,
 ): ContentRepository {
   async function readProjects(): Promise<{
-    filterTech: (ownerId: string, techIds: readonly string[]) => string[];
-    projects: Array<{
-      approach: { en: string; pt: string };
-      body?: { en: string; pt: string } | undefined;
-      context: { en: string; pt: string };
-      cover?:
-        | {
-            alt: { en: string; pt: string };
-            asset: { height: number; lqip?: string | undefined; url: string; width: number };
-            focal?: { x: number; y: number } | undefined;
-          }
-        | undefined;
-      featured: boolean;
-      gallery: Array<{
-        alt: { en: string; pt: string };
-        asset: { height: number; lqip?: string | undefined; url: string; width: number };
-        caption?: { en: string; pt: string } | undefined;
-        focal?: { x: number; y: number } | undefined;
-      }>;
-      highlights: Array<{ en: string; pt: string }>;
-      id: string;
-      isFixture?: boolean | undefined;
-      kind: 'automation' | 'desktop' | 'integration' | 'mobile' | 'open-source' | 'web';
-      links: { live?: string | undefined; repo?: string | undefined };
-      order: number;
-      outcome?: { en: string; pt: string } | undefined;
-      previousSlugs: string[];
-      rev?: string | undefined;
-      role: { en: string; pt: string };
-      slug: string;
-      status: 'archived' | 'in-progress' | 'live' | 'private';
-      summary: { en: string; pt: string };
-      tagline: { en: string; pt: string };
-      techIds: string[];
-      title: { en: string; pt: string };
-      updatedAt: string;
-      visible: boolean;
-      year: number;
-    }>;
+    filterSkill: (ownerId: string, ids: readonly string[]) => string[];
+    projects: ProjectDocument[];
   }> {
     const read = await source.projects();
-    const filterTech = createTechFilter(read.technologies, logger);
+    const filterSkill = createSkillFilter(read.skills, logger);
     const projects = uniqueBySlug(parseCollection('project', read.projects, logger), logger);
 
-    return { projects, filterTech };
+    return { projects, filterSkill };
   }
 
   return {
@@ -345,23 +324,35 @@ export function createRepository(
     },
 
     async getProjects(locale): Promise<ProjectSummary[]> {
-      const { projects, filterTech } = await readProjects();
+      const { projects, filterSkill } = await readProjects();
 
       return projects.map((project) =>
-        toSummary(project, filterTech(project.id, project.techIds), locale),
+        toSummary(
+          project,
+          {
+            skillIds: filterSkill(project.id, project.skillIds),
+          },
+          locale,
+        ),
       );
     },
 
     async getProject(locale, slug): Promise<ProjectLookup> {
       const read = await source.projectsBySlug(slug);
-      const filterTech = createTechFilter(read.technologies, logger);
+      const filterSkill = createSkillFilter(read.skills, logger);
       const candidates = parseCollection('project', read.projects, logger);
       const current = candidates.find((project) => project.slug === slug);
 
       if (current) {
         return {
           status: 'found',
-          project: toProject(current, filterTech(current.id, current.techIds), locale),
+          project: toProject(
+            current,
+            {
+              skillIds: filterSkill(current.id, current.skillIds),
+            },
+            locale,
+          ),
         };
       }
 
@@ -394,12 +385,12 @@ export function createRepository(
           summary: string;
           title: string;
         }>;
+        skillIds: string[];
         slug: string;
-        techIds: string[];
       }>
     > {
       const read = await source.experience();
-      const filterTech = createTechFilter(read.technologies, logger);
+      const filterSkill = createSkillFilter(read.skills, logger);
       const entries = parseCollection('experience', read.entries, logger);
       const slugs = uniqueSlugs(entries.map((entry) => entry.company));
 
@@ -419,7 +410,7 @@ export function createRepository(
               bullets: role.bullets.map((bullet) => pick(bullet, locale)),
             }),
           ),
-          techIds: filterTech(entry.id, entry.techIds),
+          skillIds: filterSkill(entry.id, entry.skillIds),
           collapsedByDefault: entry.collapsedByDefault,
           order: entry.order,
         }),
@@ -433,12 +424,15 @@ export function createRepository(
         institution: string;
         kind: 'certification' | 'degree';
         order: number;
+        skillIds: string[];
         start: string | undefined;
         title: string;
         url: string | undefined;
       }>
     > {
-      const entries = parseCollection('education', await source.education(), logger);
+      const read = await source.education();
+      const filterSkill = createSkillFilter(read.skills, logger);
+      const entries = parseCollection('education', read.entries, logger);
 
       return entries.map((entry) =>
         defined({
@@ -449,40 +443,40 @@ export function createRepository(
           start: entry.start,
           end: entry.end,
           url: entry.url,
+          skillIds: filterSkill(entry.id, entry.skillIds),
           order: entry.order,
         }),
       );
     },
 
-    async getTechnologies(): ReturnType<ContentRepository['getTechnologies']> {
-      const technologies = parseCollection('technology', await source.technologies(), logger);
+    async getSkills(locale): ReturnType<ContentRepository['getSkills']> {
+      const skills = parseCollection('skill', await source.skills(), logger);
 
       return Promise.all(
-        technologies.map(async (tech) => {
-          const resolved = await resolveTechIcon(tech);
+        skills.map(async (skill) => {
+          const resolved = skill.iconSource
+            ? await resolveTechIcon({
+                customSvg: skill.customSvg,
+                iconSlug: skill.iconSlug,
+                iconSource: skill.iconSource,
+                monogram: skill.monogram,
+                name: skill.name.en,
+              })
+            : undefined;
 
           return defined({
-            id: tech.id,
-            name: tech.name,
-            category: tech.category,
-            icon: resolved.icon,
-            brandColor: tech.brandColor ?? resolved.defaultBrandColor,
-            url: tech.url,
-            priority: tech.priority,
-            order: tech.order,
+            id: skill.id,
+            name: pick(skill.name, locale),
+            categories: skill.categories,
+            icon: resolved?.icon,
+            inCloud: skill.showInCloud && resolved !== undefined,
+            brandColor: resolved ? (skill.brandColor ?? resolved.defaultBrandColor) : undefined,
+            url: skill.url,
+            priority: skill.priority,
+            order: skill.order,
           });
         }),
       );
-    },
-
-    async getPractices(locale): Promise<Array<{ id: string; label: string; order: number }>> {
-      const practices = parseCollection('practice', await source.practices(), logger);
-
-      return practices.map((practice) => ({
-        id: practice.id,
-        label: pick(practice.label, locale),
-        order: practice.order,
-      }));
     },
   };
 }

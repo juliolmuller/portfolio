@@ -1,3 +1,5 @@
+import { type DocumentType } from './schema';
+
 /**
  * Fallback lifetime for cached content, in case a revalidation is missed.
  */
@@ -13,17 +15,18 @@ export const contentTags = {
   project: (slug: string) => `content:project:${slug}`,
   experience: 'content:experience',
   education: 'content:education',
-  technologies: 'content:technologies',
-  practices: 'content:practices',
+  skills: 'content:skills',
 } as const;
 
 export type ContentTag = `content:${string}`;
 
 /**
  * Tags to revalidate when a document type changes (webhook and admin). Reads
- * that filter technology references also carry the technologies tag.
+ * that filter skill references also carry the skills tag. The switch is
+ * exhaustive on purpose: registering a document type without deciding its tags
+ * does not compile.
  */
-export function tagsForDocument(type: string, slugs: string[] = []): string[] {
+export function tagsForDocument(type: DocumentType, slugs: string[] = []): string[] {
   switch (type) {
     case 'contact':
       return [contentTags.contact];
@@ -33,8 +36,6 @@ export function tagsForDocument(type: string, slugs: string[] = []): string[] {
       return [contentTags.experience];
     case 'featuredLink':
       return [contentTags.links];
-    case 'practice':
-      return [contentTags.practices];
     case 'profile':
       return [contentTags.profile];
     case 'project':
@@ -43,9 +44,7 @@ export function tagsForDocument(type: string, slugs: string[] = []): string[] {
       return [contentTags.recommended];
     case 'resume':
       return [contentTags.resume];
-    case 'technology':
-      return [contentTags.technologies];
-    default:
-      return [];
+    case 'skill':
+      return [contentTags.skills];
   }
 }

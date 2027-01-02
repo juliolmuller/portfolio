@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
+import { findArea } from '@/components/admin/areas';
 import { negotiateLocale } from '@/i18n/negotiate';
 import { isAppLocale, LOCALE_COOKIE } from '@/i18n/routing';
 import { SESSION_COOKIE, sessionCookie } from '@/lib/auth/cookie';
@@ -14,9 +15,10 @@ import { adminCsp, isHttpsSite } from '@/lib/security/headers';
 
 /**
  * Rewrite target for every request that must produce the global 404. Its first
- * segment is not a locale, so the `[locale]` root layout guard calls
- * `notFound()`. It must never be `/404` (or any path with a build output): on
- * Vercel a rewrite to the prerendered file serves it with status 200 (D84).
+ * segment is not a locale and `[locale]/page.tsx` accepts no other, so Next
+ * serves `global-not-found.tsx` (D105). It must never be `/404` (or any path
+ * with a build output): on Vercel a rewrite to the prerendered file serves it
+ * with status 200 (D84).
  */
 const NOT_FOUND_PATH = '/__not-found';
 
@@ -63,6 +65,12 @@ async function guardAdmin(request: NextRequest): Promise<NextResponse<unknown>> 
   const session = isStrongSecret(secret) && token ? await verifySession(secret, token) : null;
 
   if (!isStrongSecret(secret) || !session) return notFound(request);
+
+  // A `notFound()` in the admin pages sends a document that is empty until
+  // JavaScript runs, so an area that does not exist gets the global 404 too.
+  const area = request.nextUrl.pathname.split('/')[2];
+
+  if (area && area !== 'api' && !findArea(area)) return notFound(request);
 
   // Next reads the nonce from the request's CSP header and stamps it on its
   // own scripts and styles while rendering the (dynamic) admin tree.

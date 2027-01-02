@@ -56,12 +56,5 @@ export {
   projectStatuses,
 } from './schema';
 export { CONTENT_REVALIDATE_SECONDS, contentTags, tagsForDocument } from './tags';
-export {
-  techCategories,
-  type TechCategory,
-  type TitleFont,
-  titleFontFamily,
-  titleFontLabels,
-  titleFonts,
-} from './taxonomy';
+export { type TitleFont, titleFontFamily, titleFontLabels, titleFonts } from './taxonomy';
 export type * from './types';

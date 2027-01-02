@@ -1,7 +1,7 @@
 /**
- * Deterministic monogram for technologies without a usable logo: short names
- * as-is ("SQL"), CamelCase capitals ("SharePoint" → "SP"), otherwise the
- * initials of the first two words.
+ * Deterministic monogram for skills without a usable logo: short names as-is
+ * ("SQL"), CamelCase capitals ("SharePoint" → "SP"), otherwise the initials of
+ * the first two words.
  */
 export function monogramFor(name: string): string {
   const words = name

@@ -1,8 +1,5 @@
 'use client';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-
 import {
   CheckboxGroup,
   LocalizedField,
@@ -12,7 +9,7 @@ import {
   ToggleField,
 } from '../editor/fields';
 import { ListEditor } from '../editor/list-editor';
-import { smallButton } from '../editor/styles';
+import { PickHint } from '../editor/pick-hint';
 
 export interface Option {
   label: string;
@@ -21,9 +18,7 @@ export interface Option {
 
 const blank = (): { en: string; pt: string } => ({ en: '', pt: '' });
 
-export function ExperienceForm({ techOptions }: { techOptions: Option[] }): React.JSX.Element {
-  const router = useRouter();
-
+export function ExperienceForm({ skillOptions }: { skillOptions: Option[] }): React.JSX.Element {
   return (
     <>
       <Section title="Company">
@@ -91,55 +86,49 @@ export function ExperienceForm({ techOptions }: { techOptions: Option[] }): Reac
         </ListEditor>
       </Section>
 
-      <Section title="Technologies">
+      <Section title="Skills">
         <CheckboxGroup
-          path="techIds"
-          label="Technologies used"
-          options={techOptions}
-          max={32}
-          hint={
-            <>
-              Missing one? Add it in{' '}
-              <Link
-                href="/admin/technologies"
-                target="_blank"
-                prefetch={false}
-                className="underline"
-              >
-                Technologies (opens in a new tab)
-              </Link>
-              , then{' '}
-              {/* refresh() re-reads techOptions on the server and keeps the unsaved form state. */}
-              <button type="button" onClick={() => router.refresh()} className={smallButton}>
-                Refresh the list
-              </button>
-            </>
-          }
+          path="skillIds"
+          label="Skills used"
+          options={skillOptions}
+          max={48}
+          hint={<PickHint href="/admin/skills" label="Skills" />}
         />
       </Section>
     </>
   );
 }
 
-export function EducationForm(): React.JSX.Element {
+export function EducationForm({ skillOptions }: { skillOptions: Option[] }): React.JSX.Element {
   return (
-    <Section title="Education">
-      <SelectField
-        path="kind"
-        label="Kind"
-        options={[
-          { value: 'degree', label: 'Degree' },
-          { value: 'certification', label: 'Certification' },
-        ]}
-      />
-      <LocalizedField path="title" label="Title" max={120} />
-      <TextField path="institution" label="Institution" maxLength={120} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField path="start" label="Start (YYYY or YYYY-MM, optional)" mono maxLength={7} />
-        <TextField path="end" label="End (YYYY or YYYY-MM, optional)" mono maxLength={7} />
-      </div>
-      <TextField path="url" label="Credential URL (optional)" type="url" />
-      <ToggleField path="visible" label="Visible on the site" />
-    </Section>
+    <>
+      <Section title="Education">
+        <SelectField
+          path="kind"
+          label="Kind"
+          options={[
+            { value: 'degree', label: 'Degree' },
+            { value: 'certification', label: 'Certification' },
+          ]}
+        />
+        <LocalizedField path="title" label="Title" max={120} />
+        <TextField path="institution" label="Institution" maxLength={120} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField path="start" label="Start (YYYY or YYYY-MM, optional)" mono maxLength={7} />
+          <TextField path="end" label="End (YYYY or YYYY-MM, optional)" mono maxLength={7} />
+        </div>
+        <TextField path="url" label="Credential URL (optional)" type="url" />
+        <ToggleField path="visible" label="Visible on the site" />
+      </Section>
+      <Section title="Skills">
+        <CheckboxGroup
+          path="skillIds"
+          label="Skills"
+          options={skillOptions}
+          max={24}
+          hint={<PickHint href="/admin/skills" label="Skills" />}
+        />
+      </Section>
+    </>
   );
 }

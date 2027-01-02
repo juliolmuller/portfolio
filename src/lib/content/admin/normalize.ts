@@ -28,6 +28,16 @@ export function pruneEmpty(value: unknown): unknown {
 
 export type FieldErrors = Record<string, string>;
 
+/**
+ * Human name of a stored document in admin messages: the English title, else
+ * the company (experience), else the id.
+ */
+export function labelOf(doc: { id: string } & Record<string, unknown>): string {
+  const title = doc['title'] as { en?: string } | undefined;
+
+  return title?.en ?? (doc['company'] as string | undefined) ?? doc.id;
+}
+
 interface IssueLike {
   code: string;
   maximum?: bigint | number;
@@ -43,11 +53,11 @@ function friendly(issue: IssueLike): string {
   }
 
   if (issue.code === 'too_small' && issue.origin === 'array') {
-    return `At least ${issue.minimum} items`;
+    return `At least ${issue.minimum} ${Number(issue.minimum) === 1 ? 'item' : 'items'}`;
   }
 
   if (issue.code === 'too_big' && issue.origin === 'array') {
-    return `At most ${issue.maximum} items`;
+    return `At most ${issue.maximum} ${Number(issue.maximum) === 1 ? 'item' : 'items'}`;
   }
 
   if (issue.code === 'too_big' && issue.origin === 'string') {

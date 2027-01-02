@@ -2,10 +2,9 @@ import { type DocumentInput, type DocumentType } from '../schema';
 import { education, experience } from './data/career';
 import { contact, resume } from './data/contact';
 import { featuredLinks, recommendedProfiles } from './data/people';
-import { practices } from './data/practices';
 import { profile } from './data/profile';
 import { projects } from './data/projects';
-import { technologies } from './data/technologies';
+import { skills } from './data/skills';
 
 export type FixtureDataset = {
   [T in DocumentType]: Array<DocumentInput<T>>;
@@ -24,7 +23,6 @@ export function createFixtureDataset(): FixtureDataset {
     project: projects,
     experience,
     education,
-    technology: technologies,
-    practice: practices,
+    skill: skills,
   });
 }

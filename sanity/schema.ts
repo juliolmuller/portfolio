@@ -7,7 +7,12 @@
  * `./studio.ts`, which adds previews, orderings and zod-backed validation.
  */
 
-import { titleFontLabels, titleFonts } from '../src/lib/content/taxonomy';
+import {
+  iconSources,
+  skillCategories,
+  titleFontLabels,
+  titleFonts,
+} from '../src/lib/content/taxonomy';
 
 type Field = { name: string; type: string } & Record<string, unknown>;
 type SchemaType = {
@@ -40,8 +45,8 @@ const image = (name: string, extraFields: Field[] = []): Field =>
     fields: [localeString('alt', 'Alternative text'), ...extraFields],
   });
 
-const technologyRefs = field('technologies', 'array', {
-  of: [{ type: 'reference', to: [{ type: 'technology' }] }],
+const skillRefs = field('skills', 'array', {
+  of: [{ type: 'reference', to: [{ type: 'skill' }] }],
 });
 
 const common = [
@@ -218,7 +223,7 @@ const documents: SchemaType[] = [
       field('status', 'string', {
         options: list(['live', 'in-progress', 'archived', 'private']),
       }),
-      technologyRefs,
+      skillRefs,
       image('cover'),
       field('gallery', 'array', {
         of: [
@@ -253,7 +258,7 @@ const documents: SchemaType[] = [
       field('companyUrl', 'url'),
       localeString('location'),
       field('roles', 'array', { of: [{ type: 'experienceRole' }] }),
-      technologyRefs,
+      skillRefs,
       field('collapsedByDefault', 'boolean', { initialValue: false }),
       ...common,
     ],
@@ -269,37 +274,45 @@ const documents: SchemaType[] = [
       field('start', 'string', { description: 'YYYY or YYYY-MM' }),
       field('end', 'string', { description: 'YYYY or YYYY-MM' }),
       field('url', 'url'),
+      skillRefs,
       ...common,
     ],
   },
   {
-    name: 'technology',
-    title: 'Technology',
+    name: 'skill',
+    title: 'Skill',
     type: 'document',
     fields: [
-      field('name', 'string'),
-      field('category', 'string', {
-        options: list(['language', 'frontend', 'backend', 'data', 'cloud', 'integration', 'ai']),
+      localeString('name'),
+      field('categories', 'array', {
+        of: [{ type: 'string' }],
+        options: { list: skillCategories.map((value) => ({ title: value, value })) },
+        description: 'At least one; the first is the primary category',
       }),
       field('iconSource', 'string', {
-        options: list(['simple-icons', 'devicon', 'custom-svg', 'monogram']),
+        description: 'Empty = no icon',
+        options: {
+          list: iconSources.map((value) => ({ title: value, value })),
+          layout: 'dropdown',
+        },
       }),
       field('iconSlug', 'string'),
       field('customSvg', 'svgData'),
       field('monogram', 'string', { description: '1–3 capitals or digits' }),
+      field('showInCloud', 'boolean', {
+        title: 'Show in cloud',
+        initialValue: false,
+        description: 'Only with an icon',
+      }),
       field('brandColor', 'string', { description: '#rrggbb' }),
       field('url', 'url'),
       field('priority', 'number', {
+        title: 'Prominence',
+        initialValue: 2,
         options: { list: [1, 2, 3], layout: 'radio' },
       }),
       ...common,
     ],
-  },
-  {
-    name: 'practice',
-    title: 'Practice',
-    type: 'document',
-    fields: [localeString('label'), ...common],
   },
 ];
 

@@ -4,12 +4,11 @@ import {
   type Education,
   type Experience,
   type FeaturedLink,
-  type Practice,
   type Profile,
   type ProjectSummary,
   type RecommendedProfile,
   type Resume,
-  type Technology,
+  type Skill,
 } from '@/lib/content';
 
 /**
@@ -49,7 +48,6 @@ export interface ContentSnapshot {
     url: string;
   }>;
   locale: AppLocale;
-  practices: string[];
   profile: {
     bio: string;
     displayName: string;
@@ -78,7 +76,7 @@ export interface ContentSnapshot {
   }>;
   recommended: Array<{ name: string; note: string; role: string; url: string }>;
   resume: Record<AppLocale, boolean>;
-  technologies: Array<{ category: string; name: string }>;
+  skills: Array<Pick<Skill, 'categories' | 'name'>>;
 }
 
 export interface SnapshotSource {
@@ -87,17 +85,16 @@ export interface SnapshotSource {
   experience: Experience[];
   links: FeaturedLink[];
   locale: AppLocale;
-  practices: Practice[];
   profile: null | Profile;
   projects: ProjectSummary[];
   recommended: RecommendedProfile[];
   resume: null | Resume;
-  technologies: Technology[];
+  skills: Skill[];
 }
 
 export function buildSnapshot(source: SnapshotSource): ContentSnapshot {
-  const techNames = new Map(source.technologies.map((t) => [t.id, t.name]));
-  const namesOf = (ids: string[]): string[] => ids.flatMap((id) => techNames.get(id) ?? []);
+  const skillNames = new Map(source.skills.map((s) => [s.id, s.name]));
+  const skillNamesOf = (ids: string[]): string[] => ids.flatMap((id) => skillNames.get(id) ?? []);
   const [user = '', domain = ''] = source.contact?.email.split('@') ?? [];
 
   return {
@@ -150,14 +147,14 @@ export function buildSnapshot(source: SnapshotSource): ContentSnapshot {
       highlights: project.highlights,
       ...(project.outcome ? { outcome: project.outcome } : {}),
       links: project.links,
-      technologies: namesOf(project.techIds),
+      technologies: skillNamesOf(project.skillIds),
     })),
     experience: source.experience.map((entry) => ({
       slug: entry.slug,
       company: entry.company,
       ...(entry.location ? { location: entry.location } : {}),
       roles: entry.roles,
-      technologies: namesOf(entry.techIds),
+      technologies: skillNamesOf(entry.skillIds),
     })),
     education: source.education.map(({ kind, title, institution, start, end }) => ({
       kind,
@@ -166,11 +163,10 @@ export function buildSnapshot(source: SnapshotSource): ContentSnapshot {
       ...(start ? { start } : {}),
       ...(end ? { end } : {}),
     })),
-    technologies: source.technologies.map(({ name, category }) => ({
+    skills: source.skills.map(({ name, categories }) => ({
       name,
-      category,
+      categories: [...categories],
     })),
-    practices: source.practices.map((practice) => practice.label),
   };
 }
 
@@ -185,7 +181,6 @@ export function emptySnapshot(locale: AppLocale): ContentSnapshot {
     projects: [],
     experience: [],
     education: [],
-    technologies: [],
-    practices: [],
+    skills: [],
   };
 }

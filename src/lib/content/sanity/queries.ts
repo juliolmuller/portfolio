@@ -12,7 +12,7 @@ const AVATAR = /* groq */ `"avatar": avatar{ "asset": asset->{ url, "width": met
 
 const VISIBLE = /* groq */ `visible != false`;
 
-const TECH_REFS = /* groq */ `*[_type == "technology"]{ "id": _id, visible }`;
+const SKILL_REFS = /* groq */ `*[_type == "skill"]{ "id": _id, visible }`;
 
 const PROFILE_FIELDS = /* groq */ `
   ${META}, displayName, jobTitle, heroLead, titleFont,
@@ -42,7 +42,8 @@ const RECOMMENDED_FIELDS = /* groq */ `
 
 const PROJECT_SUMMARY = /* groq */ `
   ${META}, "slug": slug.current, previousSlugs, featured, visible, order,
-  year, kind, status, "techIds": technologies[]._ref,
+  year, kind, status,
+  "skillIds": skills[]._ref,
   "cover": cover{ ${IMAGE} },
   links{ live, repo },
   title, tagline, summary, role, context, approach, highlights, outcome`;
@@ -54,18 +55,17 @@ const PROJECT_LONG_FORM = /* groq */ `
 const EXPERIENCE_FIELDS = /* groq */ `
   ${META}, company, companyUrl, location,
   roles[]{ title, start, end, summary, bullets },
-  "techIds": technologies[]._ref,
+  "skillIds": skills[]._ref,
   collapsedByDefault, order, visible`;
 
 const EDUCATION_FIELDS = /* groq */ `
-  ${META}, kind, title, institution, start, end, url, order, visible`;
+  ${META}, kind, title, institution, start, end, url,
+  "skillIds": skills[]._ref,
+  order, visible`;
 
-const TECHNOLOGY_FIELDS = /* groq */ `
-  ${META}, name, category, iconSource, iconSlug,
-  customSvg{ viewBox, paths }, monogram, brandColor, url, priority, order, visible`;
-
-const PRACTICE_FIELDS = /* groq */ `
-  ${META}, label, order, visible`;
+const SKILL_FIELDS = /* groq */ `
+  ${META}, name, categories, iconSource, iconSlug,
+  customSvg{ viewBox, paths }, monogram, showInCloud, brandColor, url, priority, order, visible`;
 
 export const PROFILE_QUERY = /* groq */ `*[_id == "profile"][0]{${PROFILE_FIELDS}
 }`;
@@ -84,7 +84,7 @@ export const RECOMMENDED_QUERY = /* groq */ `*[_type == "recommendedProfile" && 
 
 export const PROJECTS_QUERY = /* groq */ `{
   "projects": *[_type == "project" && ${VISIBLE}] | order(order asc){ ${PROJECT_SUMMARY} },
-  "technologies": ${TECH_REFS}
+  "skills": ${SKILL_REFS}
 }`;
 
 export const PROJECTS_BY_SLUG_QUERY = /* groq */ `{
@@ -92,22 +92,22 @@ export const PROJECTS_BY_SLUG_QUERY = /* groq */ `{
     ${PROJECT_SUMMARY},
     ${PROJECT_LONG_FORM}
   },
-  "technologies": ${TECH_REFS}
+  "skills": ${SKILL_REFS}
 }`;
 
 export const EXPERIENCE_QUERY = /* groq */ `{
   "entries": *[_type == "experience" && ${VISIBLE}] | order(order asc){${EXPERIENCE_FIELDS}
   },
-  "technologies": ${TECH_REFS}
+  "skills": ${SKILL_REFS}
 }`;
 
-export const EDUCATION_QUERY = /* groq */ `*[_type == "education" && ${VISIBLE}] | order(order asc){${EDUCATION_FIELDS}
+export const EDUCATION_QUERY = /* groq */ `{
+  "entries": *[_type == "education" && ${VISIBLE}] | order(order asc){${EDUCATION_FIELDS}
+  },
+  "skills": ${SKILL_REFS}
 }`;
 
-export const TECHNOLOGIES_QUERY = /* groq */ `*[_type == "technology" && ${VISIBLE}] | order(order asc, name asc){${TECHNOLOGY_FIELDS}
-}`;
-
-export const PRACTICES_QUERY = /* groq */ `*[_type == "practice" && ${VISIBLE}] | order(order asc){${PRACTICE_FIELDS}
+export const SKILLS_QUERY = /* groq */ `*[_type == "skill" && ${VISIBLE}] | order(order asc, name.en asc){${SKILL_FIELDS}
 }`;
 
 // --- Admin: every document, hidden ones included, one by id -------------------
@@ -121,8 +121,7 @@ const ADMIN_FIELDS = {
   project: `${PROJECT_SUMMARY}, ${PROJECT_LONG_FORM}`,
   experience: EXPERIENCE_FIELDS,
   education: EDUCATION_FIELDS,
-  technology: TECHNOLOGY_FIELDS,
-  practice: PRACTICE_FIELDS,
+  skill: SKILL_FIELDS,
 } as const;
 
 /**

@@ -2,16 +2,17 @@ import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Image from 'next/image';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 
 import { TechIcon } from '@/components/content/tech-icon';
+import { notFoundMetadata, NotFoundPage } from '@/components/layout/localized-not-found';
 import { Markdown } from '@/components/markdown/markdown';
 import { CoverTransition } from '@/components/portfolio/cover-transition';
 import { DeviceFrame } from '@/components/portfolio/device-frame';
 import { Gallery } from '@/components/portfolio/gallery';
 import { GeneratedCover } from '@/components/portfolio/generated-cover';
+import { nameLookup } from '@/components/portfolio/names';
 import { ProjectCard } from '@/components/portfolio/project-card';
-import { techNameLookup } from '@/components/portfolio/tech-names';
 import { Breadcrumb } from '@/components/seo/breadcrumb';
 import { JsonLd } from '@/components/seo/json-ld';
 import { ButtonAnchor, ButtonLink } from '@/components/ui/button';
@@ -33,13 +34,16 @@ export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
   return routes.map((route) => ({ slug: route.slug }));
 }
 
+/**
+ * `null` when no visible project has this slug.
+ */
 async function loadProject(
   slug: string,
-): Promise<{ locale: Awaited<ReturnType<typeof currentLocale>>; project: Project }> {
+): Promise<{ locale: Awaited<ReturnType<typeof currentLocale>>; project: Project } | null> {
   const locale = await currentLocale();
   const lookup = await getContent().getProject(locale, slug);
 
-  if (lookup.status === 'missing') notFound();
+  if (lookup.status === 'missing') return null;
 
   if (lookup.status === 'moved') {
     permanentRedirect(`/${locale}/projects/${lookup.slug}`);
@@ -52,7 +56,11 @@ export async function generateMetadata({
   params,
 }: PageProps<'/[locale]/projects/[slug]'>): Promise<Metadata> {
   const { slug } = await params;
-  const { locale, project } = await loadProject(slug);
+  const loaded = await loadProject(slug);
+
+  if (!loaded) return notFoundMetadata();
+
+  const { locale, project } = loaded;
 
   return pageMetadata({
     locale,
@@ -67,26 +75,28 @@ export default async function ProjectPage({
   params,
 }: PageProps<'/[locale]/projects/[slug]'>): Promise<React.JSX.Element> {
   const { slug } = await params;
-  const { locale, project } = await loadProject(slug);
-  const content = getContent();
-  const [t, tWork, tA11y, tProjects, all, technologies, profile, links, practices] =
-    await Promise.all([
-      getTranslations('project'),
-      getTranslations('work'),
-      getTranslations('a11y'),
-      getTranslations('projects'),
-      content.getProjects(locale),
-      content.getTechnologies(locale),
-      content.getProfile(locale),
-      content.getFeaturedLinks(locale),
-      content.getPractices(locale),
-    ]);
+  const loaded = await loadProject(slug);
 
-  const namesFor = techNameLookup(technologies);
-  const techById = new Map(technologies.map((tech) => [tech.id, tech]));
-  const usedTech = project.techIds
-    .map((id) => techById.get(id))
-    .filter((tech) => tech !== undefined);
+  if (!loaded) return <NotFoundPage />;
+
+  const { locale, project } = loaded;
+  const content = getContent();
+  const [t, tWork, tA11y, tProjects, all, skills, profile, links] = await Promise.all([
+    getTranslations('project'),
+    getTranslations('work'),
+    getTranslations('a11y'),
+    getTranslations('projects'),
+    content.getProjects(locale),
+    content.getSkills(locale),
+    content.getProfile(locale),
+    content.getFeaturedLinks(locale),
+  ]);
+
+  const skillNamesFor = nameLookup(skills);
+  const skillById = new Map(skills.map((skill) => [skill.id, skill]));
+  const usedSkills = project.skillIds
+    .map((id) => skillById.get(id))
+    .filter((skill) => skill !== undefined);
   const related = relatedProjects(project, all);
   const neighbors = projectNeighbors(project, all);
   const crumbs = [
@@ -98,8 +108,8 @@ export default async function ProjectPage({
 
   const jsonLd = graph(
     websiteNode(locale),
-    ...(profile ? [personNode({ locale, profile, links, technologies, practices })] : []),
-    projectNode(locale, project, technologies),
+    ...(profile ? [personNode({ locale, profile, links, skills })] : []),
+    projectNode(locale, project, skills),
     breadcrumbNode(locale, crumbs, `${url}#crumbs`),
   );
 
@@ -208,17 +218,17 @@ export default async function ProjectPage({
                   </Markdown>
                 </section>
               ) : null}
-              {usedTech.length > 0 ? (
+              {usedSkills.length > 0 ? (
                 <section>
-                  <h2 className="text-h3">{t('technologies')}</h2>
+                  <h2 className="text-h3">{t('skills')}</h2>
                   <ul className="mt-4 flex flex-wrap gap-2">
-                    {usedTech.map((tech) => (
+                    {usedSkills.map((skill) => (
                       <li
-                        key={tech.id}
+                        key={skill.id}
                         className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-small text-text-1"
                       >
-                        <TechIcon icon={tech.icon} className="text-text-2" />
-                        {tech.name}
+                        {skill.icon ? <TechIcon icon={skill.icon} className="text-text-2" /> : null}
+                        {skill.name}
                       </li>
                     ))}
                   </ul>
@@ -251,7 +261,7 @@ export default async function ProjectPage({
               <ul className="mt-8 grid gap-6 min-[1100px]:grid-cols-3 md:grid-cols-2">
                 {related.map((item) => (
                   <li key={item.id}>
-                    <ProjectCard project={item} techNames={namesFor(item.techIds)} />
+                    <ProjectCard project={item} skillNames={skillNamesFor(item.skillIds)} />
                   </li>
                 ))}
               </ul>

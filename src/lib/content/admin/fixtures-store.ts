@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { type FixtureDataset } from '../fixtures/dataset';
 import { stripNulls } from '../pipeline';
 import { type DocumentType } from '../schema';
+import { labelOf } from './normalize';
 import { type AdminDoc, type AdminStore, type Reference, type WriteResult } from './types';
 
 /**
@@ -16,10 +17,14 @@ type Stored = AdminDoc;
 const INITIAL_REV = 'initial';
 const nextRev = (): string => crypto.randomUUID().slice(0, 8);
 
-function labelOf(doc: Stored): string {
-  const title = doc['title'] as { en?: string } | undefined;
+/**
+ * Same order as the Sanity admin query (`order asc, _id asc`), so a reorder
+ * survives a reload. Documents without `order` keep a stable id order.
+ */
+function byOrder(a: Stored, b: Stored): number {
+  const delta = Number(a['order'] ?? 0) - Number(b['order'] ?? 0);
 
-  return title?.en ?? (doc['company'] as string | undefined) ?? doc.id;
+  return delta === 0 ? a.id.localeCompare(b.id) : delta;
 }
 
 /**
@@ -64,10 +69,9 @@ export function createFixturesAdminStore(
     async list(
       type,
     ): Promise<Array<{ id: string; isFixture?: boolean; rev: string; updatedAt?: string }>> {
-      return structuredClone(collection(type)).map((doc) => ({
-        ...(stripNulls(doc) as Stored),
-        rev: revOf(doc),
-      }));
+      return structuredClone(collection(type))
+        .map((doc) => ({ ...(stripNulls(doc) as Stored), rev: revOf(doc) }))
+        .sort(byOrder);
     },
 
     async get(
@@ -122,11 +126,35 @@ export function createFixturesAdminStore(
       return { ok: true, rev: INITIAL_REV };
     },
 
+    async setSkillLinks(changes): Promise<WriteResult> {
+      const writes: Array<{ doc: Stored; skillIds: string[] }> = [];
+
+      // Check every revision first, so a stale one leaves every owner untouched.
+      for (const change of changes) {
+        const doc = find(change.type, change.id);
+        const problem = check(doc, change.expectedRev);
+
+        if (problem || !doc) return problem ?? { ok: false, reason: 'missing' };
+
+        writes.push({ doc, skillIds: [...change.skillIds] });
+      }
+
+      let rev = '';
+      for (const { doc, skillIds } of writes) {
+        doc['skillIds'] = skillIds;
+        rev = stamp(doc);
+      }
+
+      return { ok: true, rev };
+    },
+
     async referencesTo(id): Promise<Reference[]> {
       const found: Reference[] = [];
-      for (const type of ['project', 'experience'] as const) {
+      for (const type of ['project', 'experience', 'education'] as const) {
         for (const doc of collection(type)) {
-          if (((doc['techIds'] as string[] | undefined) ?? []).includes(id)) {
+          const linked = (doc['skillIds'] as string[] | undefined) ?? [];
+
+          if (linked.includes(id)) {
             found.push({ type, id: doc.id, label: labelOf(doc) });
           }
         }

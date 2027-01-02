@@ -47,8 +47,7 @@ async function read(repository: ContentRepository): Promise<Array<[string, unkno
       ['getProject', repository.getProject(locale, 'orbit-dashboard')],
       ['getExperience', repository.getExperience(locale)],
       ['getEducation', repository.getEducation(locale)],
-      ['getTechnologies', repository.getTechnologies(locale)],
-      ['getPractices', repository.getPractices(locale)],
+      ['getSkills', repository.getSkills(locale)],
     ];
     for (const [name, result] of reads) {
       results.push([`${name}(${locale})`, await result]);
@@ -90,6 +89,7 @@ let failures = 0;
 
 sanity.forEach(([name, value], index) => {
   const expected = fixtures[index]?.[1];
+
   const difference = firstDifference(normalize(value), normalize(expected));
 
   if (difference) {

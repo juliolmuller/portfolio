@@ -123,8 +123,7 @@ const AREAS = [
   'projects',
   'experience',
   'education',
-  'technologies',
-  'practices',
+  'skills',
   'contact',
   'resume',
 ];
@@ -136,9 +135,10 @@ test.describe('every area', () => {
     const urls = [
       ...AREAS.map((area) => `/admin/${area}`),
       '/admin/projects/new',
-      '/admin/technologies/new',
+      '/admin/skills/new',
       '/admin/links/new',
       '/admin/experience/new',
+      '/admin/education/new',
     ];
     for (const url of urls) {
       await page.goto(url, { waitUntil: 'domcontentloaded' });
@@ -158,7 +158,7 @@ test.describe('every area', () => {
     }
   });
 
-  test('an existing project and technology open in their editors', async ({ page }) => {
+  test('an existing project opens in its editor', async ({ page }) => {
     await signIn(page);
     await page.goto('/admin/projects');
     await page.getByRole('link', { name: 'Pay Bridge' }).first().click();
@@ -166,6 +166,8 @@ test.describe('every area', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Edit');
     await expect(field(page, 'title.en')).toHaveValue(/Pay/);
     await expect(page.getByRole('button', { name: 'Save and publish' })).toBeDisabled();
+    await expect(page.getByRole('group', { name: /^Skills/ })).toBeVisible();
+    await expect(page.getByRole('group', { name: /^Technologies/ })).toHaveCount(0);
   });
 });
 
@@ -197,10 +199,22 @@ test.describe('projects', () => {
         `Destaque ${index + 1}`,
       );
     }
+    for (const name of ['TypeScript', 'PostgreSQL']) {
+      await page.getByRole('searchbox', { name: 'Filter skills' }).fill(name);
+      await page.getByRole('checkbox', { name, exact: true }).check();
+    }
+    await page.getByRole('searchbox', { name: 'Filter skills' }).fill('');
+    await expect(page.getByRole('group', { name: /^Skills/ })).toContainText('2/32');
     await page.getByRole('button', { name: 'Save and publish' }).click();
     await published(page);
     await expectToastClear(page);
     await expect(page).toHaveURL(/\/admin\/projects\/[0-9a-f-]{36}$/);
+
+    await page.reload();
+    await hydrated(page);
+    for (const name of ['TypeScript', 'PostgreSQL']) {
+      await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked();
+    }
 
     await slow.poll(publicText(page, `/en/projects/${slug}`)).toContain('E2E Project');
     await slow.poll(publicText(page, `/pt/projects/${slug}`)).toContain('Projeto E2E');
@@ -299,16 +313,17 @@ test.describe('singletons and lists', () => {
     const label = `E2E enter ${Math.random().toString(36).slice(2, 7)}`;
 
     await signIn(page);
-    await openEditor(page, '/admin/practices/new');
-    await field(page, 'label.en').fill(label);
+    await openEditor(page, '/admin/skills/new');
+    await field(page, 'name.en').fill(label);
     await page.getByText('Copy', { exact: true }).first().click();
     await page.getByRole('button', { name: 'Copy English to Portuguese' }).click();
+    await page.getByLabel('Frontend', { exact: true }).check();
     await page.getByRole('button', { name: 'Save and publish' }).click();
     await published(page);
-    await expect(page).toHaveURL(/\/admin\/practices\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/admin\/skills\/[0-9a-f-]{36}$/);
     await hydrated(page);
 
-    await field(page, 'label.en').fill(`${label} edited`);
+    await field(page, 'name.en').fill(`${label} edited`);
 
     const dialog = await openDeleteDialog(page);
     const confirmation = dialog.getByLabel('Confirmation text');
@@ -323,7 +338,7 @@ test.describe('singletons and lists', () => {
     );
 
     await dialog.getByRole('button', { name: 'Delete permanently' }).click();
-    await expect(page).toHaveURL(/\/admin\/practices$/);
+    await expect(page).toHaveURL(/\/admin\/skills$/);
   });
 
   test('an experience saves without location and with a long summary', async ({ page }) => {
@@ -336,15 +351,27 @@ test.describe('singletons and lists', () => {
     await fillBoth(page, 'roles.0.title', 'Tester', 'Testador');
     await field(page, 'roles.0.start').fill('2024-01');
     await fillBoth(page, 'roles.0.summary', long);
+    // D90: the counter shows only the 5000 cap; the 400-character note is gone.
     await expect(field(page, 'roles.0.summary.en')).toHaveAccessibleDescription(
-      /over 400: the site shows the start/,
+      `${long.length}/5000`,
     );
-    // Re-reading the technologies keeps the unsaved form state.
+    await page.getByRole('searchbox', { name: 'Filter skills used' }).fill('TypeScript');
+    await page.getByRole('checkbox', { name: 'TypeScript', exact: true }).check();
+    await page.getByRole('searchbox', { name: 'Filter skills used' }).fill('');
+    await expect(page.getByRole('group', { name: /^Skills used/ })).toContainText('1/48');
+    await expect(page.getByRole('group', { name: /^Technologies/ })).toHaveCount(0);
+    // Re-reading the skills keeps the unsaved form state.
     await page.getByRole('button', { name: 'Refresh the list' }).click();
     await expect(field(page, 'company')).toHaveValue(company);
+    await expect(page.getByRole('checkbox', { name: 'TypeScript', exact: true })).toBeChecked();
     await page.getByRole('button', { name: 'Save and publish' }).click();
     await published(page);
     await slow.poll(snapshot(page)).toContain(company);
+    // A new document lands on its own URL after saving; reload only from there.
+    await expect(page).toHaveURL(/\/admin\/experience\/[0-9a-f-]{36}$/);
+    await page.reload();
+    await hydrated(page);
+    await expect(page.getByRole('checkbox', { name: 'TypeScript', exact: true })).toBeChecked();
 
     await openDeleteDialog(page);
     await page.getByLabel('Confirmation text').fill(company);
@@ -352,63 +379,303 @@ test.describe('singletons and lists', () => {
     await expect(page).toHaveURL(/\/admin\/experience$/);
   });
 
-  test('a practice: create, copy EN to PT, reorder, hide, delete', async ({ page }) => {
-    const label = `E2E practice ${Math.random().toString(36).slice(2, 7)}`;
+  test('an education entry saves with a skill and reopens with it checked', async ({ page }) => {
+    const name = `E2E Edu ${Math.random().toString(36).slice(2, 7)}`;
 
     await signIn(page);
-    await openEditor(page, '/admin/practices/new');
-    await field(page, 'label.en').fill(label);
-    await page.getByText('Copy', { exact: true }).first().click();
-    await page.getByRole('button', { name: 'Copy English to Portuguese' }).click();
-    await expect(field(page, 'label.pt')).toHaveValue(label);
+    await openEditor(page, '/admin/education/new');
+    await fillBoth(page, 'title', name);
+    await field(page, 'institution').fill('E2E Institute');
+    await page.getByRole('searchbox', { name: 'Filter skills' }).fill('TypeScript');
+    await page.getByRole('checkbox', { name: 'TypeScript', exact: true }).check();
+    await page.getByRole('searchbox', { name: 'Filter skills' }).fill('');
+    await expect(page.getByRole('group', { name: /^Skills/ })).toContainText('1/24');
+    await page.getByRole('button', { name: 'Refresh the list' }).click();
+    await expect(field(page, 'institution')).toHaveValue('E2E Institute');
+    await expect(page.getByRole('checkbox', { name: 'TypeScript', exact: true })).toBeChecked();
     await page.getByRole('button', { name: 'Save and publish' }).click();
     await published(page);
-    await slow
-      .poll(async () => (await page.request.get('/api/terminal-content?locale=en')).text())
-      .toContain(label);
+    await expect(page).toHaveURL(/\/admin\/education\/[0-9a-f-]{36}$/);
+    await page.reload();
+    await hydrated(page);
+    await expect(page.getByRole('checkbox', { name: 'TypeScript', exact: true })).toBeChecked();
 
-    await page.goto('/admin/practices');
+    await openDeleteDialog(page);
+    await page.getByLabel('Confirmation text').fill(name);
+    await page.getByRole('button', { name: 'Delete permanently' }).click();
+    await expect(page).toHaveURL(/\/admin\/education$/);
+  });
 
-    const row = page.locator('tbody tr').filter({ hasText: label });
+  test('an existing education entry opens clean with the skills picker', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/admin/education');
+    // The "New education" link comes first in main; entries are the table links.
+    await page.getByRole('main').getByRole('table').getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/admin\/education\/[^/]+$/);
+    await expect(page).not.toHaveURL(/\/admin\/education\/new$/);
+    await hydrated(page);
+    await expect(page.getByRole('group', { name: /^Skills/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save and publish' })).toBeDisabled();
+  });
 
-    await expect(row).toBeVisible();
-    await row.getByRole('button', { name: `Move ${label} up` }).click();
-    await expect(page.getByText('Order saved')).toBeVisible();
-    await row.getByRole('checkbox', { name: `Visible: ${label}` }).uncheck();
-    await slow
-      .poll(async () => (await page.request.get('/api/terminal-content?locale=en')).text())
-      .not.toContain(label);
+  test('a skill: create with two categories, copy EN to PT, reorder, hide, delete', async ({
+    page,
+  }) => {
+    const suffix = Math.random().toString(36).slice(2, 7);
+    const nameA = `E2E skill A ${suffix}`;
+    const nameB = `E2E skill B ${suffix}`;
 
-    await row.getByRole('link', { name: label }).click();
+    await signIn(page);
+    await openEditor(page, '/admin/skills/new');
+    await field(page, 'name.en').fill(nameA);
+    await page.getByRole('button', { name: 'Save and publish' }).click();
+    await expect(page.getByRole('alert').first()).toBeVisible();
+    await expect(page.getByRole('group', { name: /Categories/ })).toContainText('At least 1 item');
+
+    await page.getByText('Copy', { exact: true }).first().click();
+    await page.getByRole('button', { name: 'Copy English to Portuguese' }).click();
+    await expect(field(page, 'name.pt')).toHaveValue(nameA);
+    await page.getByLabel('Software engineering').check();
+    await page.getByLabel('Frontend', { exact: true }).check();
+    await page.getByRole('button', { name: 'Save and publish' }).click();
+    await published(page);
+    await expect(page).toHaveURL(/\/admin\/skills\/[0-9a-f-]{36}$/);
+
+    await openEditor(page, '/admin/skills/new');
+    await field(page, 'name.en').fill(nameB);
+    await page.getByText('Copy', { exact: true }).first().click();
+    await page.getByRole('button', { name: 'Copy English to Portuguese' }).click();
+    await page.getByLabel('Data & messaging').check();
+    await page.getByRole('button', { name: 'Save and publish' }).click();
+    await published(page);
+    await expect(page).toHaveURL(/\/admin\/skills\/[0-9a-f-]{36}$/);
+
+    await page.goto('/admin/skills');
+
+    const rowA = page.locator('tbody tr').filter({ hasText: nameA });
+    const rowB = page.locator('tbody tr').filter({ hasText: nameB });
+    const indexOf = async (name: string): Promise<number> =>
+      (await page.locator('tbody tr').allInnerTexts()).findIndex((text) => text.includes(name));
+
+    await expect(rowA).toContainText('Software engineering, Frontend');
+    // A parallel test can add or delete a skill between the two, so one move up
+    // is not always enough to pass A.
+    await expect(async () => {
+      await page.goto('/admin/skills');
+      await rowB.getByRole('button', { name: `Move ${nameB} up` }).click();
+      await expect(page.getByText('Order saved')).toBeVisible();
+      await page.reload();
+      await expect(rowB).toBeVisible();
+      expect(await indexOf(nameB)).toBeLessThan(await indexOf(nameA));
+    }).toPass();
+
+    await rowA.getByRole('checkbox', { name: `Visible: ${nameA}` }).uncheck();
+    // The toggle has no confirmation toast, so reload until the change sticks.
+    await expect(async () => {
+      await page.reload();
+      await expect(rowA.getByRole('checkbox', { name: `Visible: ${nameA}` })).not.toBeChecked({
+        timeout: 1_500,
+      });
+    }).toPass();
+
+    for (const name of [nameA, nameB]) {
+      await page.goto('/admin/skills');
+      await page.locator('tbody tr').filter({ hasText: name }).getByRole('link', { name }).click();
+      await hydrated(page);
+      await openDeleteDialog(page);
+      await page.getByLabel('Confirmation text').fill(name);
+      await page.getByRole('button', { name: 'Delete permanently' }).click();
+      await expect(page).toHaveURL(/\/admin\/skills$/);
+      await expect(page.locator('tbody tr').filter({ hasText: name })).toHaveCount(0);
+    }
+  });
+
+  test('a skill links to a project from "Used in", reports a conflict, and unlinks', async ({
+    page,
+    context,
+  }) => {
+    const name = `E2E skill used ${Math.random().toString(36).slice(2, 7)}`;
+    const save = page.getByRole('button', { name: 'Save and publish' });
+    const projects = page.getByRole('group', { name: /^Projects/ });
+
+    await signIn(page);
+    await openEditor(page, '/admin/skills/new');
+    await field(page, 'name.en').fill(name);
+    await page.getByText('Copy', { exact: true }).first().click();
+    await page.getByRole('button', { name: 'Copy English to Portuguese' }).click();
+    await page.getByLabel('Frontend', { exact: true }).check();
+
+    const first = projects.getByRole('checkbox').first();
+    const title = (
+      await first.evaluate((input: HTMLInputElement) => input.closest('label')?.textContent ?? '')
+    ).trim();
+
+    await first.check();
+    await save.click();
+    await published(page);
+    await expect(page).toHaveURL(/\/admin\/skills\/[0-9a-f-]{36}$/);
+    await expect(first).toBeChecked();
+
+    const skillUrl = page.url();
+    const openProject = async (target: Page): Promise<void> => {
+      await target.goto('/admin/projects');
+      await target.getByRole('link', { name: title, exact: true }).first().click();
+      await hydrated(target);
+    };
+    const projectHasSkill = async (target: Page): Promise<boolean> => {
+      await target.getByRole('searchbox', { name: 'Filter skills' }).fill(name);
+
+      return target.getByLabel(name, { exact: true }).isChecked();
+    };
+
+    await openProject(page);
+    expect(await projectHasSkill(page)).toBe(true);
+
+    // Unlinking from the skill side removes it from the project.
+    await openEditor(page, skillUrl);
+    await first.uncheck();
+    await save.click();
+    await published(page);
+    await openProject(page);
+    expect(await projectHasSkill(page)).toBe(false);
+
+    // A change made elsewhere makes the next link save a conflict.
+    await openEditor(page, skillUrl);
+    await first.check();
+
+    const other = await context.newPage();
+
+    await openProject(other);
+    await other.getByRole('searchbox', { name: 'Filter skills' }).fill(name);
+    await other.getByLabel(name, { exact: true }).check();
+    await other.getByRole('button', { name: 'Save and publish' }).click();
+    await published(other);
+    await other.close();
+
+    await save.click();
+    await expect(page.getByRole('alert').first()).toContainText(
+      'Skill saved; links not saved: the links changed elsewhere. Reload and try again.',
+    );
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
+
+    // Clean up: unlink, then delete (deleting is blocked while in use).
+    await openEditor(page, skillUrl);
+    await expect(first).toBeChecked();
+    await first.uncheck();
+    await save.click();
+    await published(page);
+    await openDeleteDialog(page);
+    await page.getByLabel('Confirmation text').fill(name);
+    await page.getByRole('button', { name: 'Delete permanently' }).click();
+    await expect(page).toHaveURL(/\/admin\/skills$/);
+  });
+
+  test('a skill with a custom SVG: previewed, cloud toggle enabled, saved, deleted', async ({
+    page,
+  }) => {
+    const name = `E2E skill svg ${Math.random().toString(36).slice(2, 7)}`;
+    const toggle = page.getByLabel('Show in the skills cloud');
+
+    await signIn(page);
+    await openEditor(page, '/admin/skills/new');
+    await field(page, 'name.en').fill(name);
+    await page.getByText('Copy', { exact: true }).first().click();
+    await page.getByRole('button', { name: 'Copy English to Portuguese' }).click();
+    await page.getByLabel('Frontend', { exact: true }).check();
+    await expect(toggle).toBeDisabled();
+
+    await field(page, 'iconSource').selectOption('custom-svg');
+    await expect(toggle).toBeDisabled();
+    await page
+      .locator('#svg-source')
+      .fill('<svg viewBox="0 0 24 24"><path d="M2 2h20v20H2Z"/></svg>');
+    await page.getByRole('button', { name: 'Use this SVG' }).click();
+    await expect(page.getByRole('img', { name: 'Icon preview' })).toBeVisible();
+    await expect(toggle).toBeEnabled();
+    await toggle.check();
+    await page.getByRole('button', { name: 'Save and publish' }).click();
+    await published(page);
+
+    await page.goto('/admin/skills');
+    await expect(page.locator('tbody tr').filter({ hasText: name })).toContainText('Yes');
+    await page.locator('tbody tr').filter({ hasText: name }).getByRole('link', { name }).click();
     await hydrated(page);
     await openDeleteDialog(page);
-    await page.getByLabel('Confirmation text').fill(label);
+    await page.getByLabel('Confirmation text').fill(name);
     await page.getByRole('button', { name: 'Delete permanently' }).click();
-    await expect(page).toHaveURL(/\/admin\/practices$/);
-    await expect(page.locator('tbody tr').filter({ hasText: label })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/admin\/skills$/);
+  });
+
+  test('the skills cloud toggle is off and disabled without an icon', async ({ page }) => {
+    const name = `E2E skill none ${Math.random().toString(36).slice(2, 7)}`;
+    const toggle = page.getByLabel('Show in the skills cloud');
+
+    await signIn(page);
+    await openEditor(page, '/admin/skills/new');
+    await field(page, 'name.en').fill(name);
+    await page.getByText('Copy', { exact: true }).first().click();
+    await page.getByRole('button', { name: 'Copy English to Portuguese' }).click();
+    await page.getByLabel('Frontend', { exact: true }).check();
+    await field(page, 'iconSource').selectOption('monogram');
+    await toggle.check();
+    await field(page, 'iconSource').selectOption('');
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeDisabled();
+    await expect(page.getByText('Add an icon to show this skill in the cloud')).toBeVisible();
+    await page.getByRole('button', { name: 'Save and publish' }).click();
+    await published(page);
+
+    await page.goto('/admin/skills');
+    await expect(page.locator('tbody tr').filter({ hasText: name })).toContainText('No');
+    await page.locator('tbody tr').filter({ hasText: name }).getByRole('link', { name }).click();
+    await hydrated(page);
+    await openDeleteDialog(page);
+    await page.getByLabel('Confirmation text').fill(name);
+    await page.getByRole('button', { name: 'Delete permanently' }).click();
+    await expect(page).toHaveURL(/\/admin\/skills$/);
+  });
+
+  test('the skill editor passes axe with every icon source', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'axe runs on Chromium only, as in the editors test');
+    await signIn(page);
+    await openEditor(page, '/admin/skills/new');
+
+    for (const source of ['', 'simple-icons', 'devicon', 'custom-svg', 'monogram']) {
+      await field(page, 'iconSource').selectOption(source);
+
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+
+      expect(
+        results.violations.map((v) => v.id),
+        `icon source "${source}"`,
+      ).toEqual([]);
+    }
   });
 
   test('a concurrent edit opens the conflict dialog; overwrite wins', async ({ page, context }) => {
     const label = `E2E conflict ${Math.random().toString(36).slice(2, 7)}`;
 
     await signIn(page);
-    await openEditor(page, '/admin/practices/new');
-    await fillBoth(page, 'label', label);
+    await openEditor(page, '/admin/skills/new');
+    await fillBoth(page, 'name', label);
+    await page.getByLabel('Frontend', { exact: true }).check();
     await page.getByRole('button', { name: 'Save and publish' }).click();
     await published(page);
-    await expect(page).toHaveURL(/\/admin\/practices\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/admin\/skills\/[0-9a-f-]{36}$/);
 
     const editUrl = page.url();
 
     const other = await context.newPage();
 
     await openEditor(other, editUrl);
-    await fillBoth(other, 'label', `${label} (other)`);
+    await fillBoth(other, 'name', `${label} (other)`);
     await other.getByRole('button', { name: 'Save and publish' }).click();
     await published(other);
     await other.close();
 
-    await field(page, 'label.en').fill(`${label} (mine)`);
+    await field(page, 'name.en').fill(`${label} (mine)`);
     await page.getByRole('button', { name: 'Save and publish' }).click();
 
     const dialog = page.getByRole('dialog', {
@@ -420,58 +687,42 @@ test.describe('singletons and lists', () => {
     await published(page);
     await page.reload();
     await hydrated(page);
-    await expect(field(page, 'label.en')).toHaveValue(`${label} (mine)`);
+    await expect(field(page, 'name.en')).toHaveValue(`${label} (mine)`);
 
     await openDeleteDialog(page);
     await page.getByLabel('Confirmation text').fill(`${label} (mine)`);
     await page.getByRole('button', { name: 'Delete permanently' }).click();
-    await expect(page).toHaveURL(/\/admin\/practices$/);
+    await expect(page).toHaveURL(/\/admin\/skills$/);
   });
 
-  test('a technology is blocked from deletion while a project uses it', async ({ page }) => {
+  test('the former Technologies and Practices areas are gone', async ({ page, playwright }) => {
+    const paths = ['/admin/technologies', '/admin/technologies/new', '/admin/practices'];
+    const { baseURL } = test.info().project.use;
+    const anonymous = await playwright.request.newContext({ baseURL });
+    const unknown = await (await anonymous.get('/definitely-not-here')).text();
+
+    for (const path of paths) {
+      const response = await anonymous.get(path);
+
+      expect(response.status(), path).toBe(404);
+      expect(await response.text(), path).toBe(unknown);
+    }
+
+    await anonymous.dispose();
     await signIn(page);
-    await page.goto('/admin/technologies');
-    await page.getByLabel('Search technologies').fill('TypeScript');
-    await page.getByRole('link', { name: 'TypeScript' }).first().click();
-    await hydrated(page);
-    await openDeleteDialog(page);
-    await page.getByLabel('Confirmation text').fill('TypeScript');
-    await page.getByRole('button', { name: 'Delete permanently' }).click();
-    await expect(page.getByText('It is still used by:')).toBeVisible();
-    await expect(page).toHaveURL(/\/admin\/technologies\/[0-9a-f-]{36}$/);
-  });
+    await page.goto('/definitely-not-here');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-  test('a technology with a custom SVG: sanitized, previewed, saved, deleted', async ({ page }) => {
-    const name = `E2E Tech ${Math.random().toString(36).slice(2, 6)}`;
+    const notFound = await page.locator('body').innerText();
 
-    await signIn(page);
-    await openEditor(page, '/admin/technologies/new');
-    await field(page, 'name').fill(name);
-    await field(page, 'iconSource').selectOption('custom-svg');
+    for (const path of paths) {
+      expect((await page.goto(path))?.status(), path).toBe(404);
+      await expect(page.locator('body'), path).toHaveText(notFound, { useInnerText: true });
+    }
 
-    await page
-      .locator('#svg-source')
-      .fill('<svg viewBox="0 0 24 24"><path d="M0 0L5 5" stroke="#000"/></svg>');
-    await page.getByRole('button', { name: 'Use this SVG' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'not supported' })).toBeVisible();
-
-    await page
-      .locator('#svg-source')
-      .fill(
-        '<svg viewBox="0 0 24 24"><script>alert(1)</script><path d="M2 2h20v20H2Z" onclick="x()"/></svg>',
-      );
-    await page.getByRole('button', { name: 'Use this SVG' }).click();
-    await expect(page.getByRole('img', { name: 'Icon preview' })).toBeVisible();
-    await page.getByRole('button', { name: 'Save and publish' }).click();
-    await published(page);
-    await slow
-      .poll(async () => (await page.request.get('/api/terminal-content?locale=en')).text())
-      .toContain(name);
-
-    await openDeleteDialog(page);
-    await page.getByLabel('Confirmation text').fill(name);
-    await page.getByRole('button', { name: 'Delete permanently' }).click();
-    await expect(page).toHaveURL(/\/admin\/technologies$/);
+    await page.goto('/admin');
+    await expect(page.getByRole('link', { name: 'Skills' }).first()).toBeAttached();
+    await expect(page.getByRole('link', { name: /Technologies|Practices/ })).toHaveCount(0);
   });
 
   test('a link with a Devicon icon: searched, previewed, flagged when unknown, saved, deleted', async ({
@@ -522,17 +773,28 @@ test.describe('singletons and lists', () => {
     await expect(page.getByRole('heading', { name: 'Recent changes' })).toBeVisible();
     await page.getByRole('button', { name: 'Revalidate all public pages' }).click();
     await expect(page.getByText('Public pages refreshed')).toBeVisible();
+
+    // Refreshing must not render the global 404 again: it is shared by every
+    // unknown path and would keep the path of the first visitor (D105).
+    const first = `first-${crypto.randomUUID()}`;
+
+    await page.request.get(`/${first}`);
+
+    const second = await page.request.get('/definitely-not-here');
+
+    expect(second.status()).toBe(404);
+    expect(await second.text()).not.toContain(first);
   });
 });
 
 test('saving without a session says the session expired and keeps the edits', async ({ page }) => {
   await signIn(page);
-  await openEditor(page, '/admin/practices/new');
-  await field(page, 'label.en').fill('Unsaved edit');
+  await openEditor(page, '/admin/skills/new');
+  await field(page, 'name.en').fill('Unsaved edit');
   await page.context().clearCookies();
   await page.getByRole('button', { name: 'Save and publish' }).click();
   await expect(page.getByText(/Your session expired/).first()).toBeVisible();
-  await expect(field(page, 'label.en')).toHaveValue('Unsaved edit');
+  await expect(field(page, 'name.en')).toHaveValue('Unsaved edit');
 });
 
 test.describe('uploads', () => {

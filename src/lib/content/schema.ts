@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
-import { techCategories, titleFonts } from './taxonomy';
+import { type IconSource, iconSources, skillCategories, titleFonts } from './taxonomy';
 
 export {
-  techCategories,
-  type TechCategory,
+  type IconSource,
+  iconSources,
+  skillCategories,
+  type SkillCategory,
   type TitleFont,
   titleFontLabels,
   titleFonts,
@@ -21,6 +23,12 @@ export const contentLocales = ['en', 'pt'] as const;
 export type ContentLocale = (typeof contentLocales)[number];
 
 // --- Primitives --------------------------------------------------------------
+
+/**
+ * Most skills an owner can link; the single source for the schemas, the
+ * migration planner and the skill usage write.
+ */
+export const SKILL_LINK_CAPS = { project: 32, experience: 48, education: 24 } as const;
 
 const text = (max: number): z.ZodString => z.string().trim().min(1).max(max);
 
@@ -96,10 +104,10 @@ export const documentIdSchema = z
   .max(128)
   .regex(/^[a-z0-9][\w.-]*$/i, { message: 'Invalid document id' });
 
-const orderSchema = z.number().int().min(0).max(1_000_000);
-const visibleSchema = z.boolean().default(true);
+export const orderSchema = z.number().int().min(0).max(1_000_000);
+export const visibleSchema = z.boolean().default(true);
 
-const documentMeta = {
+export const documentMeta = {
   id: documentIdSchema,
   rev: z.string().max(64).optional(),
   updatedAt: z.iso.datetime({ offset: true }),
@@ -268,59 +276,80 @@ export const recommendedProfileSchema = z.object({
   visible: visibleSchema,
 });
 
-export const iconSources = ['simple-icons', 'devicon', 'custom-svg', 'monogram'] as const;
+export const skillIconFields = {
+  iconSlug: z
+    .string()
+    .max(64)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .optional(),
+  customSvg: svgDataSchema.optional(),
+  /**
+   * Overrides the generated monogram (1–3 letters or digits).
+   */
+  monogram: z
+    .string()
+    .regex(/^[A-Z0-9]{1,3}$/)
+    .optional(),
+};
 
-export const technologySchema = z
+export function checkSkillIcon(
+  doc: {
+    customSvg?: SvgData | undefined;
+    iconSlug?: string | undefined;
+    iconSource?: IconSource | undefined;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const needsSlug = doc.iconSource === 'simple-icons' || doc.iconSource === 'devicon';
+
+  if (needsSlug && !doc.iconSlug) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['iconSlug'],
+      message: `Required for ${doc.iconSource}`,
+    });
+  }
+
+  if (doc.iconSource === 'custom-svg' && !doc.customSvg) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['customSvg'],
+      message: 'Required for custom-svg',
+    });
+  }
+}
+
+/**
+ * Skills replaced technologies and practices (D93).
+ */
+export const skillSchema = z
   .object({
     ...documentMeta,
-    name: text(40),
-    category: z.enum(techCategories),
-    iconSource: z.enum(iconSources),
-    iconSlug: z
-      .string()
-      .max(64)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-      .optional(),
-    customSvg: svgDataSchema.optional(),
+    name: localized(60),
     /**
-     * Overrides the generated monogram (1–3 letters or digits).
+     * The first entry is the primary category.
      */
-    monogram: z
-      .string()
-      .regex(/^[A-Z0-9]{1,3}$/)
-      .optional(),
+    categories: z
+      .array(z.enum(skillCategories))
+      .min(1)
+      .max(skillCategories.length)
+      .refine(isUnique, { message: 'Duplicate category' }),
+    iconSource: z.enum(iconSources).optional(),
+    ...skillIconFields,
+    /**
+     * Only matters with an icon. Not a refine (a read would skip the whole
+     * document); the repository computes `inCloud` and the admin disables it.
+     */
+    showInCloud: z.boolean().default(false),
     brandColor: hexColorSchema.optional(),
     url: httpsUrlSchema.optional(),
-    priority: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    priority: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(2),
     order: orderSchema,
     visible: visibleSchema,
   })
-  .superRefine((tech, ctx) => {
-    const needsSlug = tech.iconSource === 'simple-icons' || tech.iconSource === 'devicon';
-
-    if (needsSlug && !tech.iconSlug) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['iconSlug'],
-        message: `Required for ${tech.iconSource}`,
-      });
-    }
-
-    if (tech.iconSource === 'custom-svg' && !tech.customSvg) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['customSvg'],
-        message: 'Required for custom-svg',
-      });
-    }
+  .superRefine((skill, ctx) => {
+    checkSkillIcon(skill, ctx);
   });
-
-export const practiceSchema = z.object({
-  ...documentMeta,
-  label: localized(60),
-  order: orderSchema,
-  visible: visibleSchema,
-});
 
 export const projectKinds = [
   'web',
@@ -350,7 +379,7 @@ export const projectSchema = z
     year: z.number().int().min(1990).max(2100),
     kind: z.enum(projectKinds),
     status: z.enum(projectStatuses),
-    techIds: z.array(documentIdSchema).max(24).default([]),
+    skillIds: z.array(documentIdSchema).max(SKILL_LINK_CAPS.project).default([]),
     cover: imageSchema.optional(),
     gallery: z.array(galleryItemSchema).max(12).default([]),
     links: z
@@ -370,11 +399,11 @@ export const projectSchema = z
     body: localizedMarkdown(20_000).optional(),
   })
   .superRefine((project, ctx) => {
-    if (!isUnique(project.techIds)) {
+    if (!isUnique(project.skillIds)) {
       ctx.addIssue({
         code: 'custom',
-        path: ['techIds'],
-        message: 'Duplicate technology',
+        path: ['skillIds'],
+        message: 'Duplicate skill',
       });
     }
 
@@ -406,11 +435,11 @@ export const experienceSchema = z.object({
   companyUrl: httpsUrlSchema.optional(),
   location: localized(80).optional(),
   roles: z.array(experienceRoleSchema).min(1).max(10),
-  techIds: z
+  skillIds: z
     .array(documentIdSchema)
-    .max(32)
+    .max(SKILL_LINK_CAPS.experience)
     .default([])
-    .refine(isUnique, { message: 'Duplicate technology' }),
+    .refine(isUnique, { message: 'Duplicate skill' }),
   collapsedByDefault: z.boolean().default(false),
   order: orderSchema,
   visible: visibleSchema,
@@ -427,6 +456,11 @@ export const educationSchema = z
     start: partialDateSchema.optional(),
     end: partialDateSchema.optional(),
     url: httpsUrlSchema.optional(),
+    skillIds: z
+      .array(documentIdSchema)
+      .max(SKILL_LINK_CAPS.education)
+      .default([])
+      .refine(isUnique, { message: 'Duplicate skill' }),
     order: orderSchema,
     visible: visibleSchema,
   })
@@ -446,12 +480,15 @@ export const documentSchemas = {
   project: projectSchema,
   experience: experienceSchema,
   education: educationSchema,
-  technology: technologySchema,
-  practice: practiceSchema,
+  skill: skillSchema,
 } as const;
 
 export type DocumentType = keyof typeof documentSchemas;
 export const documentTypes = Object.keys(documentSchemas) as DocumentType[];
+
+export function isDocumentType(value: string): value is DocumentType {
+  return (documentTypes as string[]).includes(value);
+}
 
 export type DocumentOf<T extends DocumentType> = z.infer<(typeof documentSchemas)[T]>;
 /**
@@ -467,8 +504,8 @@ export type RecommendedProfileDocument = DocumentOf<'recommendedProfile'>;
 export type ProjectDocument = DocumentOf<'project'>;
 export type ExperienceDocument = DocumentOf<'experience'>;
 export type EducationDocument = DocumentOf<'education'>;
-export type TechnologyDocument = DocumentOf<'technology'>;
-export type PracticeDocument = DocumentOf<'practice'>;
+export type SkillDocument = DocumentOf<'skill'>;
+export type SkillInput = DocumentInput<'skill'>;
 export type ImageField = z.infer<typeof imageSchema>;
 export type ImageAsset = z.infer<typeof imageAssetSchema>;
 export type FileAsset = z.infer<typeof fileAssetSchema>;

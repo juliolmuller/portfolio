@@ -5,8 +5,10 @@ import {
   type DocumentInput,
   type DocumentType,
   type FileAsset,
+  type IconSource,
   type ImageAsset,
   type LocalizedText,
+  type SvgData,
 } from '../schema';
 
 /**
@@ -87,7 +89,7 @@ function image(
   };
 }
 
-function references(
+export function references(
   id: string,
   field: string,
   ids: readonly string[] = [],
@@ -97,6 +99,13 @@ function references(
     _type: 'reference',
     _ref: ref,
   }));
+}
+
+export function skillReferences(
+  id: string,
+  ids: readonly string[] = [],
+): Array<{ _key: string; _ref: string; _type: string }> {
+  return references(id, 'skills', ids);
 }
 
 function compact(document: Record<string, unknown>): SanityDocument {
@@ -110,6 +119,26 @@ function base<T extends DocumentType>(
   doc: DocumentInput<T>,
 ): { _id: string; _type: T; isFixture: boolean | undefined } {
   return { _id: doc.id, _type: type, isFixture: doc.isFixture };
+}
+
+/**
+ * The icon fields technologies and skills store the same way (D93).
+ */
+function iconFields(doc: {
+  customSvg?: SvgData | undefined;
+  iconSlug?: string | undefined;
+  iconSource?: IconSource | undefined;
+  monogram?: string | undefined;
+}): Record<string, unknown> {
+  return {
+    iconSource: doc.iconSource,
+    iconSlug: doc.iconSlug,
+    customSvg: optional(doc.customSvg, (svg) => ({
+      _type: 'svgData',
+      ...svg,
+    })),
+    monogram: doc.monogram,
+  };
 }
 
 type Converters = {
@@ -205,7 +234,7 @@ const converters: Converters = {
       year: doc.year,
       kind: doc.kind,
       status: doc.status,
-      technologies: references(doc.id, 'technologies', doc.techIds),
+      skills: skillReferences(doc.id, doc.skillIds),
       cover: optional(doc.cover, (cover) => image(assets, cover)),
       gallery: (doc.gallery ?? []).map((item, index) => ({
         _key: key(doc.id, 'gallery', index),
@@ -244,7 +273,7 @@ const converters: Converters = {
           bullets: localeStrings(doc.id, `roles.${index}.bullets`, role.bullets ?? []),
         }),
       ),
-      technologies: references(doc.id, 'technologies', doc.techIds),
+      skills: skillReferences(doc.id, doc.skillIds),
       collapsedByDefault: doc.collapsedByDefault ?? false,
       order: doc.order,
       visible: doc.visible ?? true,
@@ -259,33 +288,21 @@ const converters: Converters = {
       start: doc.start,
       end: doc.end,
       url: doc.url,
+      skills: skillReferences(doc.id, doc.skillIds),
       order: doc.order,
       visible: doc.visible ?? true,
     }),
 
-  technology: (doc) =>
+  skill: (doc) =>
     compact({
-      ...base('technology', doc),
-      name: doc.name,
-      category: doc.category,
-      iconSource: doc.iconSource,
-      iconSlug: doc.iconSlug,
-      customSvg: optional(doc.customSvg, (svg) => ({
-        _type: 'svgData',
-        ...svg,
-      })),
-      monogram: doc.monogram,
+      ...base('skill', doc),
+      name: localeString(doc.name),
+      categories: doc.categories,
+      ...iconFields(doc),
+      showInCloud: doc.showInCloud ?? false,
       brandColor: doc.brandColor,
       url: doc.url,
-      priority: doc.priority,
-      order: doc.order,
-      visible: doc.visible ?? true,
-    }),
-
-  practice: (doc) =>
-    compact({
-      ...base('practice', doc),
-      label: localeString(doc.label),
+      priority: doc.priority ?? 2,
       order: doc.order,
       visible: doc.visible ?? true,
     }),

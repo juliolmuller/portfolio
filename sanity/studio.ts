@@ -12,13 +12,18 @@
  *
  * Validators read the zod schemas in `src/lib/content/schema.ts` directly, so
  * limits, patterns and both-languages rules cannot drift. Cross-field and
- * cross-document rules (slug uniqueness, existing technologies, icon source
+ * cross-document rules (slug uniqueness, existing skills, icon source
  * requirements) stay with the admin service and the read pipeline, which skips
  * and logs an invalid document instead of publishing it.
  */
 import { type z } from 'zod';
 
-import { documentSchemas, type DocumentType, galleryItemSchema } from '../src/lib/content/schema';
+import {
+  documentSchemas,
+  type DocumentType,
+  galleryItemSchema,
+  isDocumentType,
+} from '../src/lib/content/schema';
 import { schemaTypes } from './schema';
 
 export interface StudioRule {
@@ -36,13 +41,14 @@ type Field = (typeof schemaTypes)[number]['fields'][number];
 export const singletonTypes = ['profile', 'contact', 'resume'] as const;
 
 /**
- * Storage fields that have no field-level twin in the zod contract:
- * `technologies` are references (zod checks `techIds` exist), and resume files
- * are assets that the read path resolves to URLs.
+ * Storage fields that have no field-level twin in the zod contract: `skills`
+ * are references (zod checks `skillIds`), and resume files are assets that the
+ * read path resolves to URLs.
  */
 export const UNVALIDATED_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  project: ['technologies'],
-  experience: ['technologies'],
+  project: ['skills'],
+  experience: ['skills'],
+  education: ['skills'],
   resume: ['file'],
 };
 
@@ -191,8 +197,7 @@ const PREVIEWS: Record<DocumentType, { media?: string; subtitle?: string; title:
   project: { title: 'title.en', subtitle: 'slug.current', media: 'cover' },
   experience: { title: 'company', subtitle: 'roles.0.title.en' },
   education: { title: 'title.en', subtitle: 'institution' },
-  technology: { title: 'name', subtitle: 'category' },
-  practice: { title: 'label.en' },
+  skill: { title: 'name.en', subtitle: 'categories.0' },
 };
 
 interface PreviewValues {
@@ -230,10 +235,6 @@ const ORDER_ASC = {
   name: 'orderAsc',
   by: [{ field: 'order', direction: 'asc' }],
 };
-
-function isDocumentType(name: string): name is DocumentType {
-  return name in documentSchemas;
-}
 
 /**
  * `schemaTypes` plus previews, orderings and zod-backed validation.

@@ -189,7 +189,7 @@
         "usage": "recommend"
       },
       "skills": {
-        "summary": "Tecnologias por categoria (alias: stack).",
+        "summary": "Habilidades por categoria (alias: stack).",
         "usage": "skills [--category nome]"
       },
       "projects": {
@@ -377,7 +377,7 @@
     "experienceTab": "Experiência",
     "educationTab": "Formação",
     "present": "Atual",
-    "technologies": "Tecnologias",
+    "skills": "Habilidades",
     "more": "Mostrar mais",
     "less": "Mostrar menos",
     "kinds": {
@@ -391,8 +391,8 @@
   },
   "stack": {
     "eyebrow": "Stack",
-    "title": "Tecnologias com que trabalho",
-    "lead": "As ferramentas que uso no dia a dia, agrupadas pelo lugar que ocupam em um sistema. É um mapa de amplitude, não um placar.",
+    "title": "Habilidades com que trabalho",
+    "lead": "As ferramentas e práticas em que me apoio, agrupadas pelo lugar que ocupam em um sistema. É um mapa de amplitude, não um placar.",
     "categories": {
       "language": "Linguagens",
       "frontend": "Frontend",
@@ -400,11 +400,11 @@
       "data": "Dados e mensageria",
       "cloud": "Cloud e DevOps",
       "integration": "Integrações e automação",
-      "ai": "Agentes de IA e ferramentas"
+      "ai": "Agentes de IA e ferramentas",
+      "engineering": "Engenharia de software"
     },
-    "practicesTitle": "Práticas e conceitos",
     "filterLabel": "Filtrar por categoria",
-    "filterChip": "{category} {count, plural, one {# tecnologia} other {# tecnologias}}",
+    "filterChip": "{category} {count, plural, one {# habilidade} other {# habilidades}}",
     "officialSite": "Site oficial ↗"
   },
   "work": {
@@ -416,7 +416,7 @@
     "visitAppLabel": "Abrir app: {title} (abre em uma nova aba)",
     "viewDetails": "Ver detalhes",
     "viewDetailsLabel": "Ver detalhes sobre {title}",
-    "moreTechnologies": "{count, plural, one {mais # tecnologia} other {mais # tecnologias}}",
+    "moreSkills": "{count, plural, one {mais # habilidade} other {mais # habilidades}}",
     "kinds": {
       "web": "Web",
       "mobile": "Mobile",
@@ -468,7 +468,7 @@
     "highlights": "Destaques",
     "outcome": "Resultado",
     "details": "A história completa",
-    "technologies": "Tecnologias",
+    "skills": "Habilidades",
     "gallery": "Galeria",
     "openImage": "Abrir imagem {index} de {total}: {alt}",
     "closeImage": "Fechar",

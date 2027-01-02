@@ -189,7 +189,7 @@
         "usage": "recommend"
       },
       "skills": {
-        "summary": "Technologies by category (alias: stack).",
+        "summary": "Skills by category (alias: stack).",
         "usage": "skills [--category name]"
       },
       "projects": {
@@ -377,7 +377,7 @@
     "experienceTab": "Experience",
     "educationTab": "Education",
     "present": "Present",
-    "technologies": "Technologies",
+    "skills": "Skills",
     "more": "Show more",
     "less": "Show less",
     "kinds": {
@@ -391,8 +391,8 @@
   },
   "stack": {
     "eyebrow": "Stack",
-    "title": "Technologies I work with",
-    "lead": "The tools I reach for, grouped by where they fit in a system. A map of breadth, not a scoreboard.",
+    "title": "Skills I work with",
+    "lead": "The tools and practices I rely on, grouped by where they fit in a system. A map of breadth, not a scoreboard.",
     "categories": {
       "language": "Languages",
       "frontend": "Frontend",
@@ -400,11 +400,11 @@
       "data": "Data & messaging",
       "cloud": "Cloud & DevOps",
       "integration": "Integrations & automation",
-      "ai": "AI agents & tooling"
+      "ai": "AI agents & tooling",
+      "engineering": "Software engineering"
     },
-    "practicesTitle": "Practices and concepts",
     "filterLabel": "Filter by category",
-    "filterChip": "{category} {count, plural, one {# technology} other {# technologies}}",
+    "filterChip": "{category} {count, plural, one {# skill} other {# skills}}",
     "officialSite": "Official site ↗"
   },
   "work": {
@@ -416,7 +416,7 @@
     "visitAppLabel": "Visit app: {title} (opens in a new tab)",
     "viewDetails": "View details",
     "viewDetailsLabel": "View details about {title}",
-    "moreTechnologies": "{count, plural, one {# more technology} other {# more technologies}}",
+    "moreSkills": "{count, plural, one {# more skill} other {# more skills}}",
     "kinds": {
       "web": "Web",
       "mobile": "Mobile",
@@ -468,7 +468,7 @@
     "highlights": "Highlights",
     "outcome": "Outcome",
     "details": "The full story",
-    "technologies": "Technologies",
+    "skills": "Skills",
     "gallery": "Gallery",
     "openImage": "Open image {index} of {total}: {alt}",
     "closeImage": "Close",

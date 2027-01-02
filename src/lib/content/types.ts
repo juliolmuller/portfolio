@@ -3,8 +3,8 @@ import {
   type linkPlacements,
   type ProjectKind,
   type ProjectStatus,
+  type SkillCategory,
   type SvgData,
-  type TechCategory,
   type TitleFont,
 } from './schema';
 
@@ -100,23 +100,6 @@ export interface RecommendedProfile {
 
 export type TechIcon = { monogram: string } | SvgData;
 
-export interface Technology {
-  brandColor?: string;
-  category: TechCategory;
-  icon: TechIcon;
-  id: string;
-  name: string;
-  order: number;
-  priority: 1 | 2 | 3;
-  url?: string;
-}
-
-export interface Practice {
-  id: string;
-  label: string;
-  order: number;
-}
-
 export interface GalleryImage extends ImageRef {
   caption?: string;
 }
@@ -139,14 +122,14 @@ export interface Project {
   outcome?: string;
   previousSlugs: string[];
   role: string;
+  /**
+   * Visible skills only, in stored order.
+   */
+  skillIds: string[];
   slug: string;
   status: ProjectStatus;
   summary: string;
   tagline: string;
-  /**
-   * Visible technologies only.
-   */
-  techIds: string[];
   title: string;
   updatedAt: string;
   visible: true;
@@ -183,10 +166,13 @@ export interface Experience {
   order: number;
   roles: ExperienceRole[];
   /**
+   * Visible skills only, in stored order.
+   */
+  skillIds: string[];
+  /**
    * Derived from `company`; unique across visible entries.
    */
   slug: string;
-  techIds: string[];
 }
 
 export interface Education {
@@ -195,7 +181,29 @@ export interface Education {
   institution: string;
   kind: 'certification' | 'degree';
   order: number;
+  /**
+   * Visible skills only, in stored order.
+   */
+  skillIds: string[];
   start?: string;
   title: string;
+  url?: string;
+}
+
+export interface Skill {
+  brandColor?: string;
+  /**
+   * The first entry is the primary category.
+   */
+  categories: SkillCategory[];
+  icon?: TechIcon;
+  id: string;
+  /**
+   * `showInCloud` and a resolvable icon (a monogram counts).
+   */
+  inCloud: boolean;
+  name: string;
+  order: number;
+  priority: 1 | 2 | 3;
   url?: string;
 }

@@ -42,18 +42,7 @@ export const AREAS: AreaMeta[] = [
     singular: 'entry',
     type: 'education',
   },
-  {
-    slug: 'technologies',
-    label: 'Technologies',
-    singular: 'technology',
-    type: 'technology',
-  },
-  {
-    slug: 'practices',
-    label: 'Practices',
-    singular: 'practice',
-    type: 'practice',
-  },
+  { slug: 'skills', label: 'Skills', singular: 'skill', type: 'skill' },
   {
     slug: 'contact',
     label: 'Contact',
@@ -75,7 +64,10 @@ export const findArea = (slug: string): AreaMeta | undefined =>
 
 export const ADMIN_NAV = [
   { label: 'Dashboard', href: '/admin' },
-  ...AREAS.map((area) => ({ label: area.label, href: `/admin/${area.slug}` })),
+  ...AREAS.map((area) => ({
+    label: area.label,
+    href: `/admin/${area.slug}`,
+  })),
 ];
 
 /**
